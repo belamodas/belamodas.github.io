@@ -1310,12 +1310,6 @@ footer strong { color:#650817; }
 }
 .banner-editorial.banner-video-personalizado::before { display:none; }
 .banner-editorial.banner-video-personalizado .banner-editorial-conteudo { display:none; }
-/* Vídeos do Drive: visualizador incorporado e alternativa para abrir o arquivo. */
-.visualizador iframe.video-drive { width:100%; height:100%; border:0; background:#171313; }
-.video-link-externo { display:block; margin:8px auto; text-align:center; color:#790d28; font-size:12px; font-weight:700; }
-.video-link-externo[hidden] { display:none; }
-.banner-video-alternativa { display:inline-flex; margin-top:10px; color:#fff4e7; text-decoration:underline; font-weight:700; }
-.banner-video-alternativa[hidden] { display:none; }
 </style>
 </head>
 
@@ -1330,13 +1324,12 @@ footer strong { color:#650817; }
 <section class="hero-banner-carousel" id="hero-banner-carousel" aria-label="Banners promocionais">
   <div class="hero-banner-track" id="hero-banner-track">
     <section class="banner-editorial hero-banner-slide" aria-label="Conheça a coleção Bela Modas">
-      <video id="banner-video" muted loop playsinline preload="auto" aria-label="Vídeo de apresentação da Bela Modas"></video>
+      <video id="banner-video" muted loop playsinline preload="none" aria-label="Vídeo de apresentação da Bela Modas"></video>
       <div class="banner-editorial-conteudo">
         <p class="banner-editorial-selo">Bela Modas apresenta</p>
         <h1>Vista-se de você.</h1>
         <p>Encontre peças que combinam com seu estilo e descubra suas novas escolhas favoritas.</p>
         <a class="banner-editorial-cta" href="#secao-categorias">Conheça nossa coleção</a>
-        <a id="banner-video-alternativa" class="banner-video-alternativa" target="_blank" rel="noopener noreferrer" hidden>Assistir ao vídeo da Bela Modas</a>
       </div>
     </section>
     <section class="banner-blackfriday hero-banner-slide" aria-label="Black Friday Bela Modas">
@@ -2076,18 +2069,6 @@ async function compartilharProduto(produto) {
     if (erro?.name !== "AbortError") window.prompt("Copie o link do produto:", link);
   }
 }
-function identificarVideoDrive(valor) {
-  try {
-    const url = new URL(valor, location.href);
-    if (!["drive.google.com", "drive.usercontent.google.com"].includes(url.hostname)) return null;
-    const id = url.searchParams.get("id") || url.pathname.match(/\/file\/d\/([A-Za-z0-9_-]+)/)?.[1];
-    if (!id || !/^[A-Za-z0-9_-]+$/.test(id)) return null;
-    const base = "https://drive.google.com/file/d/" + encodeURIComponent(id);
-    const chave = url.searchParams.get("resourcekey");
-    const sufixo = chave ? "?resourcekey=" + encodeURIComponent(chave) : "";
-    return { preview: base + "/preview" + sufixo, view: base + "/view" + sufixo };
-  } catch (_) { return null; }
-}
 function abrirProduto(produto) {
   document.getElementById("modal-tipo").textContent = produto.categoria;
   document.getElementById("modal-nome").textContent = produto.nome;
@@ -2124,14 +2105,12 @@ function abrirProduto(produto) {
     zoomFoto = 1; deslocX = 0; deslocY = 0;
     aplicarZoom();
   }
-  const linkVideo = document.createElement("a"); linkVideo.className = "video-link-externo"; linkVideo.target = "_blank"; linkVideo.rel = "noopener noreferrer"; linkVideo.textContent = "Abrir vídeo em outra aba"; linkVideo.hidden = true;
   const contador = document.createElement("div"); contador.className = "contador-foto";
   const pontos = document.createElement("div"); pontos.className = "pontos-foto";
   const anterior = document.createElement("button"); anterior.className = "navegar-foto anterior"; anterior.type = "button"; anterior.textContent = "‹"; anterior.setAttribute("aria-label", "Mídia anterior");
   const proxima = document.createElement("button"); proxima.className = "navegar-foto proxima"; proxima.type = "button"; proxima.textContent = "›"; proxima.setAttribute("aria-label", "Próxima mídia");
   function mostrarMidia() {
     quadro.replaceChildren();
-    linkVideo.hidden = true;
     const item = midias[indice];
     if (item) {
       if (item.tipo === "foto") {
@@ -2164,27 +2143,10 @@ function abrirProduto(produto) {
           else { img.addEventListener("load", iniciarPreload, { once: true }); img.addEventListener("error", iniciarPreload, { once: true }); }
         }
       } else {
-        const drive = identificarVideoDrive(item.src);
-        if (drive) {
-          // O link de download do Drive pode retornar HTML em vez de MP4.
-          // O visualizador oficial reproduz o arquivo dentro do catálogo.
-          const player = document.createElement("iframe");
-          player.className = "video-drive";
-          player.title = "Vídeo de " + produto.nome;
-          player.allow = "autoplay; fullscreen";
-          player.allowFullscreen = true;
-          player.src = drive.preview;
-          quadro.appendChild(player);
-          linkVideo.href = drive.view;
-          linkVideo.hidden = false;
-        } else {
-          const video = document.createElement("video");
-          video.controls = true; video.playsInline = true; video.preload = "metadata";
-          video.src = item.src; quadro.appendChild(video);
-        }
+        const video = document.createElement("video"); video.src = item.src; video.controls = true;
+        video.playsInline = true; video.preload = "metadata"; quadro.appendChild(video);
       }
     }
-    quadro.append(anterior, proxima);
     contador.textContent = item?.tipo === "video" ? "Vídeo" : `Foto ${indice + 1} de ${fotos.length}`;
     anterior.style.display = midias.length > 1 ? "block" : "none";
     proxima.style.display = midias.length > 1 ? "block" : "none";
@@ -2246,7 +2208,7 @@ function abrirProduto(produto) {
       indice = (indice + (delta < 0 ? 1 : -1) + midias.length) % midias.length; mostrarMidia();
     }
   }, { passive: true });
-  galeria.append(quadro, contador, pontos, linkVideo); mostrarMidia();
+  quadro.append(anterior, proxima); galeria.append(quadro, contador, pontos); mostrarMidia();
   modal.classList.add("aberto");
 }
 let estoqueCatalogoPorBase = new Map();
@@ -2839,8 +2801,8 @@ function atualizarReproducaoBanner() {
   if (!faixa) return;
   faixa.querySelectorAll("video").forEach((video, i) => {
     if (bannerVisivel && !document.hidden && i === bannerAtual) {
-      // Não reiniciar o download quando a visibilidade mudar.
-      if (video.getAttribute("src") || video.querySelector("source")) video.play().catch(() => {});
+      if (video.readyState === 0 && video.currentSrc) video.load();
+      video.play().catch(() => {});
     } else {
       video.pause();
     }
@@ -2873,9 +2835,7 @@ let mouseSobreBanner = false;
 function agendarProximoBanner() {
   clearTimeout(temporizadorBanners);
   if (mouseSobreBanner || document.hidden) return;
-  const principal = document.getElementById("banner-video");
-  const aguardando = bannerAtual === 0 && principal?.dataset.aguardandoVideo === "1";
-  temporizadorBanners = setTimeout(() => mostrarBanner(bannerAtual+1), aguardando ? 20000 : (bannerAtual === 0 ? 10500 : 7000));
+  temporizadorBanners = setTimeout(() => mostrarBanner(bannerAtual+1), bannerAtual === 0 ? 10500 : 7000);
 }
 document.getElementById("hero-banner-carousel").addEventListener("mouseenter", () => {
   mouseSobreBanner = true;
@@ -2986,38 +2946,21 @@ async function carregarVideoBanner() {
     console.warn("Não foi possível consultar o vídeo personalizado do banner:", err.message);
   }
   const personalizado = url !== VIDEO_BANNER_DEMONSTRACAO;
-  const drive = identificarVideoDrive(url);
-  const alternativa = document.getElementById("banner-video-alternativa");
   slide?.classList.remove("banner-video-personalizado");
-  alternativa.hidden = true;
-  if (drive) alternativa.href = drive.view;
-  let limiteCarregamento;
-  function falhaVideo() {
-    clearTimeout(limiteCarregamento);
-    video.dataset.aguardandoVideo = "0";
-    slide?.classList.remove("banner-video-personalizado");
-    if (drive) alternativa.hidden = false;
-    if (bannerAtual === 0) agendarProximoBanner();
-  }
   if (personalizado) {
-    video.dataset.aguardandoVideo = "1";
-    if (bannerAtual === 0) agendarProximoBanner();
-    video.addEventListener("playing", () => {
-      clearTimeout(limiteCarregamento);
-      video.dataset.aguardandoVideo = "0";
-      alternativa.hidden = true;
+    video.addEventListener("loadeddata", () => {
       slide?.classList.add("banner-video-personalizado");
       if (bannerAtual === 0) agendarProximoBanner();
     }, {once:true});
-    video.addEventListener("error", falhaVideo, {once:true});
-    limiteCarregamento = setTimeout(() => {
-      if (video.dataset.aguardandoVideo === "1") falhaVideo();
-    }, 18000);
+    video.addEventListener("error", () => {
+      slide?.classList.remove("banner-video-personalizado");
+    }, {once:true});
+  }
+  if (video.src !== url) {
+    video.src = url;
   }
   video.muted = true;
   video.playsInline = true;
-  video.preload = "auto";
-  if (video.src !== url) video.src = url;
   atualizarReproducaoBanner();
 }
 
