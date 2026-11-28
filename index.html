@@ -1300,6 +1300,16 @@ footer strong { color:#650817; }
   .marca-nome span::after { left:-6px; top:1px; width:22px; height:5px; box-shadow:15px -11px 0 -1px #fffaf3; }
 }
 
+/* Banner institucional: exibe o vídeo personalizado inteiro, sem sobreposição. */
+.banner-editorial.banner-video-personalizado {
+  background:#101015;
+}
+.banner-editorial.banner-video-personalizado video {
+  object-fit:contain;
+  object-position:center;
+}
+.banner-editorial.banner-video-personalizado::before { display:none; }
+.banner-editorial.banner-video-personalizado .banner-editorial-conteudo { display:none; }
 </style>
 </head>
 
@@ -2805,6 +2815,7 @@ function mostrarBanner(indice) {
   faixa.style.transform = "translateX(-" + (bannerAtual * 100) + "%)";
   document.querySelectorAll("[data-banner-slide]").forEach((p,i) => p.classList.toggle("ativo",i===bannerAtual));
   atualizarReproducaoBanner();
+  agendarProximoBanner();
 }
 if ("IntersectionObserver" in window) {
   const observadorBanner = new IntersectionObserver(entradas => {
@@ -2819,9 +2830,23 @@ document.addEventListener("visibilitychange", atualizarReproducaoBanner);
 document.getElementById("banner-anterior").addEventListener("click", () => mostrarBanner(bannerAtual-1));
 document.getElementById("banner-proximo").addEventListener("click", () => mostrarBanner(bannerAtual+1));
 document.querySelectorAll("[data-banner-slide]").forEach(p => p.addEventListener("click", () => mostrarBanner(Number(p.dataset.bannerSlide))));
-let temporizadorBanners = setInterval(() => mostrarBanner(bannerAtual+1), 7000);
-document.getElementById("hero-banner-carousel").addEventListener("mouseenter", () => clearInterval(temporizadorBanners));
-document.getElementById("hero-banner-carousel").addEventListener("mouseleave", () => { clearInterval(temporizadorBanners); temporizadorBanners=setInterval(() => mostrarBanner(bannerAtual+1),7000); });
+let temporizadorBanners;
+let mouseSobreBanner = false;
+function agendarProximoBanner() {
+  clearTimeout(temporizadorBanners);
+  if (mouseSobreBanner || document.hidden) return;
+  temporizadorBanners = setTimeout(() => mostrarBanner(bannerAtual+1), bannerAtual === 0 ? 10500 : 7000);
+}
+document.getElementById("hero-banner-carousel").addEventListener("mouseenter", () => {
+  mouseSobreBanner = true;
+  clearTimeout(temporizadorBanners);
+});
+document.getElementById("hero-banner-carousel").addEventListener("mouseleave", () => {
+  mouseSobreBanner = false;
+  agendarProximoBanner();
+});
+document.addEventListener("visibilitychange", agendarProximoBanner);
+agendarProximoBanner();
 
 document.querySelectorAll(".navegacao-inferior [data-ir]").forEach(botao => botao.addEventListener("click", () => {
   const destino = {inicio:".cabecalho-marca",destaques:".vitrine-destaques",categorias:"#secao-categorias"}[botao.dataset.ir];
@@ -2913,11 +2938,23 @@ async function carregarVideoBanner() {
   const video = document.getElementById("banner-video");
   if (!video) return;
   let url = VIDEO_BANNER_DEMONSTRACAO;
+  const slide = video.closest(".banner-editorial");
   try {
     const config = await BelaSync.buscarBanner();
     if (config && config.video_url) url = config.video_url;
   } catch (err) {
     console.warn("Não foi possível consultar o vídeo personalizado do banner:", err.message);
+  }
+  const personalizado = url !== VIDEO_BANNER_DEMONSTRACAO;
+  slide?.classList.remove("banner-video-personalizado");
+  if (personalizado) {
+    video.addEventListener("loadeddata", () => {
+      slide?.classList.add("banner-video-personalizado");
+      if (bannerAtual === 0) agendarProximoBanner();
+    }, {once:true});
+    video.addEventListener("error", () => {
+      slide?.classList.remove("banner-video-personalizado");
+    }, {once:true});
   }
   if (video.src !== url) {
     video.src = url;
