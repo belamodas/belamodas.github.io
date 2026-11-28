@@ -1243,6 +1243,12 @@ main { color:#351018; }
 }
 .categoria-visual strong { color:#650817; }
 .categoria-visual small { color:#8a6d5c; }
+#limpar-filtro-promocoes {
+  margin-top:12px; padding:8px 14px; border:1px solid #d6bd91;
+  border-radius:20px; background:#ead9c5; color:#650817;
+  font-size:13px; font-weight:600; cursor:pointer;
+}
+#limpar-filtro-promocoes[hidden] { display:none; }
 .produto {
   border:1px solid #e7ddd4;
   background:#fff;
@@ -1371,7 +1377,7 @@ footer strong { color:#650817; }
     <div>
       <h2 id="titulo-listagem-produtos">Explore a coleção</h2>
       <div class="subtitulo" id="subtitulo-listagem-produtos">Uma vitrine feita para você navegar com calma.</div>
-      <button type="button" id="limpar-filtro-promocoes" hidden>Ver todos os produtos</button>
+      <button type="button" id="limpar-filtro-promocoes" hidden>← Todos os produtos</button>
     </div>
 
     <input
@@ -1988,7 +1994,7 @@ function mostrarProdutos() {
   const limparPromocoes = document.getElementById("limpar-filtro-promocoes");
   if (tituloLista) tituloLista.textContent = somentePromocoes ? "Ofertas especiais" : "Explore a coleção";
   if (subtituloLista) subtituloLista.textContent = somentePromocoes ? "Produtos com promoção ativa no catálogo." : "Uma vitrine feita para você navegar com calma.";
-  if (limparPromocoes) limparPromocoes.hidden = !somentePromocoes;
+  if (limparPromocoes) limparPromocoes.hidden = !somentePromocoes && categoriaAtual === "Todos" && subcategoriaAtual === "Todas";
   const encontrados = produtos.filter(p => {
     const categoriaProduto = normalizarTexto(p.categoria);
     const categoriaSelecionada = normalizarTexto(categoriaAtual);
@@ -2787,7 +2793,15 @@ document.getElementById("aproveitar-promocoes").addEventListener("click", () => 
   document.querySelectorAll(".categoria").forEach(item => item.classList.toggle("ativa", item.dataset.categoria === "Todos"));
   mostrarProdutos(); document.getElementById("produtos").scrollIntoView({behavior:"smooth",block:"start"});
 });
-document.getElementById("limpar-filtro-promocoes").addEventListener("click", () => { somentePromocoes = false; mostrarProdutos(); });
+document.getElementById("limpar-filtro-promocoes").addEventListener("click", () => {
+  somentePromocoes = false;
+  categoriaAtual = "Todos";
+  subcategoriaAtual = "Todas";
+  busca.value = "";
+  document.querySelectorAll(".categoria").forEach(item => item.classList.toggle("ativa", item.dataset.categoria === "Todos"));
+  renderSubcategorias();
+  mostrarProdutos();
+});
 busca.addEventListener("input", mostrarProdutos);
 document.getElementById("fechar").addEventListener("click", () => modal.classList.remove("aberto"));
 modal.addEventListener("click", e => { if (e.target === modal) modal.classList.remove("aberto"); });
