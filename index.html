@@ -1316,6 +1316,13 @@ footer strong { color:#650817; }
 }
 .banner-editorial.banner-video-personalizado::before { display:none; }
 .banner-editorial.banner-video-personalizado .banner-editorial-conteudo { display:none; }
+/* Campanha de Natal: valoriza o vídeo e mantém o texto legível. */
+.banner-blackfriday video { opacity:.9; }
+.banner-blackfriday::after { background:linear-gradient(90deg,rgba(35,3,12,.85),rgba(65,7,22,.48) 60%,rgba(25,2,8,.12)); }
+@media(max-width:650px) {
+  .banner-blackfriday::after { background:linear-gradient(0deg,rgba(35,3,12,.94),rgba(65,7,22,.45) 55%,rgba(25,2,8,.06)); }
+  .banner-blackfriday-conteudo,.banner-editorial-conteudo { padding-bottom:62px; }
+}
 </style>
 </head>
 
@@ -1329,30 +1336,30 @@ footer strong { color:#650817; }
 </header>
 <section class="hero-banner-carousel" id="hero-banner-carousel" aria-label="Banners promocionais">
   <div class="hero-banner-track" id="hero-banner-track">
-    <section class="banner-editorial hero-banner-slide" aria-label="Conheça a coleção Bela Modas">
-      <video id="banner-video" muted loop playsinline preload="none" aria-label="Vídeo de apresentação da Bela Modas"></video>
+    <section class="banner-editorial hero-banner-slide" aria-label="Natal com estilo Bela Modas">
+      <video id="banner-video" muted loop playsinline preload="none" aria-label="Vídeo demonstrativo de Natal da Bela Modas"></video>
       <div class="banner-editorial-conteudo">
-        <p class="banner-editorial-selo">Bela Modas apresenta</p>
-        <h1>Vista-se de você.</h1>
-        <p>Encontre peças que combinam com seu estilo e descubra suas novas escolhas favoritas.</p>
+        <p class="banner-editorial-selo">BELA MODAS · ESPECIAL DE NATAL</p>
+        <h1>Natal com estilo.</h1>
+        <p>Encontre o look perfeito para celebrar e surpreenda quem você ama.</p>
         <a class="banner-editorial-cta" href="#secao-categorias">Conheça nossa coleção</a>
       </div>
     </section>
-    <section class="banner-blackfriday hero-banner-slide" aria-label="Black Friday Bela Modas">
-      <video muted loop playsinline preload="none" poster="https://images.pexels.com/videos/5644289/free-video-5644289.jpg?auto=compress&cs=tinysrgb&w=1200" aria-hidden="true">
-        <source src="https://videos.pexels.com/video-files/5644289/5644289-uhd_2160_4096_25fps.mp4" type="video/mp4">
+    <section class="banner-blackfriday hero-banner-slide" aria-label="Presentes de Natal Bela Modas">
+      <video muted loop playsinline preload="none" aria-hidden="true">
+        <source src="https://videos.pexels.com/video-files/6098182/6098182-hd_1920_1080_25fps.mp4" type="video/mp4">
       </video>
       <div class="banner-blackfriday-conteudo">
-        <p class="banner-blackfriday-selo">BELA MODAS · OFERTAS ESPECIAIS</p>
-        <h2>BLACK FRIDAY</h2>
-        <p>Seu estilo merece ofertas especiais. Aproveite os produtos selecionados com preços promocionais!</p>
+        <p class="banner-blackfriday-selo">BELA MODAS · NATAL</p>
+        <h2>Presentes que encantam.</h2>
+        <p>Escolha presentes especiais e confira as ofertas da nossa vitrine.</p>
         <button type="button" class="banner-blackfriday-cta" id="aproveitar-promocoes">APROVEITAR PROMOÇÕES</button>
       </div>
     </section>
   </div>
   <div class="hero-banner-pontos" aria-label="Selecionar banner">
-    <button type="button" class="ativo" data-banner-slide="0" aria-label="Banner principal"></button>
-    <button type="button" data-banner-slide="1" aria-label="Black Friday"></button>
+    <button type="button" class="ativo" data-banner-slide="0" aria-label="Natal com estilo"></button>
+    <button type="button" data-banner-slide="1" aria-label="Presentes de Natal"></button>
   </div>
   <div class="hero-banner-setas">
     <button type="button" id="banner-anterior" aria-label="Banner anterior">‹</button>
@@ -2948,15 +2955,19 @@ document.addEventListener("keydown",e=>{
   } catch (_) {}
 })();
 
-const VIDEO_BANNER_DEMONSTRACAO = "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4";
+// Campanha sazonal: mantém o vídeo do painel salvo, sem sobrescrevê-lo.
+const CAMPANHA_NATAL_ATIVA = true;
+const VIDEO_BANNER_DEMONSTRACAO = "https://videos.pexels.com/video-files/29524513/12709102_1920_1080_24fps.mp4";
 async function carregarVideoBanner() {
   const video = document.getElementById("banner-video");
   if (!video) return;
   let url = VIDEO_BANNER_DEMONSTRACAO;
   const slide = video.closest(".banner-editorial");
   try {
-    const config = await BelaSync.buscarBanner();
-    if (config && config.video_url) url = config.video_url;
+    if (!CAMPANHA_NATAL_ATIVA) {
+      const config = await BelaSync.buscarBanner();
+      if (config && config.video_url) url = config.video_url;
+    }
   } catch (err) {
     console.warn("Não foi possível consultar o vídeo personalizado do banner:", err.message);
   }
