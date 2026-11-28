@@ -1949,6 +1949,8 @@ function obterSubcategoria(produto) {
     if (jeans) return "Jeans";
     if (tem("sandalia", "papete", "rasteir", "tamanco")) return "Sandálias";
     if (tem("tenis")) return "Tênis";
+    if (tem("chinelo")) return "Chinelos";
+    if (tem("sapato", "sapatilha", "scarpin", "scarpan")) return "Sapatos";
     if (roupa) return "Roupas";
   }
   if (categoria === "masculino") {
@@ -1970,7 +1972,7 @@ function renderSubcategorias() {
   const area = document.getElementById("subcategorias");
   if (!area) return;
   const opcoes = {
-    Feminino: ["Sandálias", "Tênis", "Roupas", "Jeans"],
+    Feminino: ["Sandálias", "Tênis", "Sapatos", "Chinelos", "Roupas", "Jeans"],
     Masculino: ["Tênis", "Jeans", "Camisas"],
     Infantil: ["Calçados menino", "Calçados menina", "Roupas menino", "Roupas menina"]
   };
