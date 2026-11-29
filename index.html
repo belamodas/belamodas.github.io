@@ -1382,8 +1382,8 @@ footer strong { color:#650817; }
 </section>
 <section class="vitrine-destaques" aria-label="Produtos em destaque">
   <div class="titulo-destaques">
-    <div><h2>Escolhas especiais</h2><p>Deslize para o lado e descubra seu próximo look.</p></div>
-    <div class="controles-destaque"><button type="button" id="destaque-anterior" aria-label="Destaque anterior">‹</button><button type="button" id="destaque-proximo" aria-label="Próximo destaque">›</button></div>
+    <div><h2>Escolhas especiais</h2><p>Descubra seu próximo look ou deslize para navegar.</p></div>
+    <div class="controles-destaque"><button type="button" id="destaque-pausar" aria-label="Pausar reprodução automática dos destaques">Ⅱ</button><button type="button" id="destaque-anterior" aria-label="Destaque anterior">‹</button><button type="button" id="destaque-proximo" aria-label="Próximo destaque">›</button></div>
   </div>
   <div class="carrossel-destaques" id="carrossel-destaques"><div class="vazio">Carregando os destaques da Bela Modas…</div></div>
   <div class="pontos-carrossel" id="pontos-carrossel" aria-label="Navegação dos destaques"></div>
@@ -1934,26 +1934,76 @@ function renderDestaques() {
     acoes.append(ver,adicionar);
     info.append(textos,preco,acoes); card.append(foto,info); card.addEventListener("click", e => { if (!e.target.closest("button")) abrirProduto(produto); }); faixa.appendChild(card);
     const ponto = document.createElement("button"); ponto.type = "button"; ponto.className = "ponto-carrossel" + (i===0 ? " ativo" : ""); ponto.setAttribute("aria-label", `Mostrar destaque ${i+1}`);
-    ponto.onclick = () => { faixa.scrollTo({left:card.offsetLeft-faixa.offsetLeft,behavior:"smooth"}); };
+    ponto.onclick = () => irParaDestaque(i);
     pontos.appendChild(ponto);
   });
 }
+const faixaDestaques = document.getElementById("carrossel-destaques");
+const vitrineDestaques = faixaDestaques.closest(".vitrine-destaques");
+const reduzirMovimentoDestaques = window.matchMedia("(prefers-reduced-motion: reduce)");
+const botaoPausaDestaques = document.getElementById("destaque-pausar");
+let destaquesPausados = reduzirMovimentoDestaques.matches;
+let mouseSobreDestaques = false;
+let tocandoDestaques = false;
+let proximoDestaqueEm = Date.now() + 5000;
+function adiarDestaques() { proximoDestaqueEm = Date.now() + 5000; }
+function atualizarBotaoPausaDestaques() {
+  botaoPausaDestaques.textContent = destaquesPausados ? "▶" : "Ⅱ";
+  botaoPausaDestaques.setAttribute("aria-label", destaquesPausados ? "Reproduzir destaques automaticamente" : "Pausar reprodução automática dos destaques");
+  botaoPausaDestaques.title = botaoPausaDestaques.getAttribute("aria-label");
+}
+function indiceDestaqueVisivel() {
+  const cards = Array.from(faixaDestaques.querySelectorAll(".card-destaque"));
+  const rect = faixaDestaques.getBoundingClientRect();
+  const centro = rect.left + faixaDestaques.clientWidth / 2;
+  let indice = 0, distancia = Infinity;
+  cards.forEach((card,i) => {
+    const r = card.getBoundingClientRect();
+    const d = Math.abs(r.left + r.width / 2 - centro);
+    if (d < distancia) { distancia = d; indice = i; }
+  });
+  return indice;
+}
+function irParaDestaque(indice) {
+  const cards = Array.from(faixaDestaques.querySelectorAll(".card-destaque"));
+  if (!cards.length) return;
+  const card = cards[(indice + cards.length) % cards.length];
+  const rect = faixaDestaques.getBoundingClientRect();
+  const r = card.getBoundingClientRect();
+  const destino = faixaDestaques.scrollLeft + r.left - rect.left + (r.width - faixaDestaques.clientWidth) / 2;
+  faixaDestaques.scrollTo({left:Math.max(0, Math.min(destino, faixaDestaques.scrollWidth-faixaDestaques.clientWidth)), behavior:reduzirMovimentoDestaques.matches ? "instant" : "smooth"});
+  adiarDestaques();
+}
 function moverDestaques(direcao) {
-  const faixa = document.getElementById("carrossel-destaques");
-  if (!faixa) return;
-  const card = faixa.querySelector(".card-destaque");
-  faixa.scrollBy({left:(card ? card.getBoundingClientRect().width + 15 : faixa.clientWidth * .8) * direcao,behavior:"smooth"});
+  const cards = faixaDestaques.querySelectorAll(".card-destaque");
+  const max = faixaDestaques.scrollWidth - faixaDestaques.clientWidth;
+  if (cards.length < 2 || max <= 2) return;
+  if (direcao > 0 && faixaDestaques.scrollLeft >= max - 2) { irParaDestaque(0); return; }
+  if (direcao < 0 && faixaDestaques.scrollLeft <= 2) { irParaDestaque(cards.length-1); return; }
+  irParaDestaque(indiceDestaqueVisivel() + direcao);
 }
 document.getElementById("destaque-anterior").addEventListener("click", () => moverDestaques(-1));
 document.getElementById("destaque-proximo").addEventListener("click", () => moverDestaques(1));
-document.getElementById("carrossel-destaques").addEventListener("scroll", () => {
-  const faixa = document.getElementById("carrossel-destaques");
-  const cards = Array.from(faixa.querySelectorAll(".card-destaque"));
-  const centro = faixa.scrollLeft + faixa.clientWidth / 2;
-  let maisProximo = 0, distancia = Infinity;
-  cards.forEach((card,i) => { const d=Math.abs(card.offsetLeft + card.offsetWidth/2 - centro); if(d<distancia){distancia=d;maisProximo=i;} });
-  document.querySelectorAll(".ponto-carrossel").forEach((p,i)=>p.classList.toggle("ativo",i===maisProximo));
+botaoPausaDestaques.addEventListener("click", () => { destaquesPausados = !destaquesPausados; atualizarBotaoPausaDestaques(); adiarDestaques(); });
+atualizarBotaoPausaDestaques();
+vitrineDestaques.addEventListener("mouseenter", () => { mouseSobreDestaques = true; });
+vitrineDestaques.addEventListener("mouseleave", () => { mouseSobreDestaques = false; adiarDestaques(); });
+faixaDestaques.addEventListener("touchstart", () => { tocandoDestaques = true; adiarDestaques(); }, {passive:true});
+["touchend","touchcancel"].forEach(evento => faixaDestaques.addEventListener(evento, () => { tocandoDestaques = false; adiarDestaques(); }, {passive:true}));
+document.addEventListener("visibilitychange", adiarDestaques);
+faixaDestaques.addEventListener("scroll", () => {
+  const indice = indiceDestaqueVisivel();
+  document.querySelectorAll(".ponto-carrossel").forEach((p,i)=>p.classList.toggle("ativo",i===indice));
+  adiarDestaques();
 }, {passive:true});
+setInterval(() => {
+  const r = vitrineDestaques.getBoundingClientRect();
+  const visivel = r.bottom > 0 && r.top < window.innerHeight;
+  const painelAberto = document.querySelector(".modal-fundo.aberto, .painel-extra.aberto");
+  const focoTeclado = vitrineDestaques.contains(document.activeElement) && document.activeElement.matches(":focus-visible");
+  if (document.hidden || !visivel || destaquesPausados || mouseSobreDestaques || tocandoDestaques || painelAberto || focoTeclado) { adiarDestaques(); return; }
+  if (Date.now() >= proximoDestaqueEm) { moverDestaques(1); adiarDestaques(); }
+}, 500);
 
 function normalizarTexto(valor) {
   return String(valor || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").trim();
