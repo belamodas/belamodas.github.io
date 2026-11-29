@@ -1945,8 +1945,8 @@ const botaoPausaDestaques = document.getElementById("destaque-pausar");
 let destaquesPausados = reduzirMovimentoDestaques.matches;
 let mouseSobreDestaques = false;
 let tocandoDestaques = false;
-let proximoDestaqueEm = Date.now() + 5000;
-function adiarDestaques() { proximoDestaqueEm = Date.now() + 5000; }
+let proximoDestaqueEm = Date.now() + 3000;
+function adiarDestaques() { proximoDestaqueEm = Date.now() + 3000; }
 function atualizarBotaoPausaDestaques() {
   botaoPausaDestaques.textContent = destaquesPausados ? "▶" : "Ⅱ";
   botaoPausaDestaques.setAttribute("aria-label", destaquesPausados ? "Reproduzir destaques automaticamente" : "Pausar reprodução automática dos destaques");
