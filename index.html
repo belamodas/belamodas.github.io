@@ -2857,7 +2857,9 @@ let mouseSobreBanner = false;
 function agendarProximoBanner() {
   clearTimeout(temporizadorBanners);
   if (mouseSobreBanner || document.hidden) return;
-  temporizadorBanners = setTimeout(() => mostrarBanner(bannerAtual+1), bannerAtual === 0 ? 10500 : 7000);
+  const videoPrincipal = document.getElementById("banner-video");
+  const duracaoPersonalizada = videoPrincipal?.dataset.natalIsabela === "1" && Number.isFinite(videoPrincipal.duration) ? Math.ceil(videoPrincipal.duration * 1000) + 300 : 10500;
+  temporizadorBanners = setTimeout(() => mostrarBanner(bannerAtual+1), bannerAtual === 0 ? duracaoPersonalizada : 7000);
 }
 document.getElementById("hero-banner-carousel").addEventListener("mouseenter", () => {
   mouseSobreBanner = true;
@@ -2957,6 +2959,7 @@ document.addEventListener("keydown",e=>{
 
 // Campanha sazonal: mantém o vídeo do painel salvo, sem sobrescrevê-lo.
 const CAMPANHA_NATAL_ATIVA = true;
+const VIDEO_NATAL_ISABELA = "./Bela_Modas_Natal_Isabela.mp4";
 const VIDEO_BANNER_DEMONSTRACAO = "https://videos.pexels.com/video-files/29524513/12709102_1920_1080_24fps.mp4";
 async function carregarVideoBanner() {
   const video = document.getElementById("banner-video");
@@ -2964,7 +2967,13 @@ async function carregarVideoBanner() {
   let url = VIDEO_BANNER_DEMONSTRACAO;
   const slide = video.closest(".banner-editorial");
   try {
-    if (!CAMPANHA_NATAL_ATIVA) {
+    if (CAMPANHA_NATAL_ATIVA) {
+      const resposta = await fetch(VIDEO_NATAL_ISABELA, {method:"HEAD", cache:"no-store"});
+      if (resposta.ok && (resposta.headers.get("content-type") || "").includes("video/")) {
+        url = VIDEO_NATAL_ISABELA;
+        video.dataset.natalIsabela = "1";
+      }
+    } else {
       const config = await BelaSync.buscarBanner();
       if (config && config.video_url) url = config.video_url;
     }
@@ -2980,6 +2989,12 @@ async function carregarVideoBanner() {
     }, {once:true});
     video.addEventListener("error", () => {
       slide?.classList.remove("banner-video-personalizado");
+      if (video.dataset.natalIsabela === "1") {
+        delete video.dataset.natalIsabela;
+        video.src = VIDEO_BANNER_DEMONSTRACAO;
+        atualizarReproducaoBanner();
+        if (bannerAtual === 0) agendarProximoBanner();
+      }
     }, {once:true});
   }
   if (video.src !== url) {
