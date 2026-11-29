@@ -143,7 +143,7 @@ h1 { font-family: Georgia, serif; font-size: clamp(22px, 3vw, 31px); line-height
 .pontos-carrossel { display:flex;justify-content:center;gap:8px;margin:2px 0 0; }
 .ponto-carrossel { width:10px;height:10px;border:1px solid #e5bd70;border-radius:50%;background:transparent;padding:0;cursor:pointer; }
 .ponto-carrossel.ativo { background:#f3cf83;transform:scale(1.3); }
-.categorias-visuais { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:8px 0 30px; }
+.categorias-visuais { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:8px 0 30px; }
 .categoria-visual { border:1px solid #e5bd70;border-radius:16px;background:linear-gradient(145deg,#7c1028,#31030d);color:#fff3dc;min-height:105px;padding:19px 10px;text-align:center;cursor:pointer;box-shadow:0 7px 18px rgba(0,0,0,.28); }
 .categoria-visual strong { display:block;font:italic 22px Georgia,serif;color:#f2d18e;margin-bottom:7px; }
 .categoria-visual span { font-size:10px;letter-spacing:1px;text-transform:uppercase; }
@@ -1253,6 +1253,10 @@ main { color:#351018; }
 }
 .categoria-visual strong { color:#650817; }
 .categoria-visual small { color:#8a6d5c; }
+.categoria-visual .icone-categoria svg { width:.8em; height:.8em; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+@media(max-width:360px) {
+  .categorias-visuais { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
 #limpar-filtro-promocoes {
   margin-top:12px; padding:8px 14px; border:1px solid #d6bd91;
   border-radius:20px; background:#ead9c5; color:#650817;
@@ -1393,6 +1397,7 @@ footer strong { color:#650817; }
     <button type="button" class="categoria-visual" data-categoria-visual="Feminino"><span class="icone-categoria">♙</span><strong>Feminino</strong><small>Ver categoria ›</small></button>
     <button type="button" class="categoria-visual" data-categoria-visual="Masculino"><span class="icone-categoria">♟</span><strong>Masculino</strong><small>Ver categoria ›</small></button>
     <button type="button" class="categoria-visual" data-categoria-visual="Infantil"><span class="icone-categoria">♡</span><strong>Infantil</strong><small>Ver categoria ›</small></button>
+    <button type="button" class="categoria-visual" data-categoria-visual="Acessórios"><span class="icone-categoria" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M5 8h14l2 13H3L5 8Z"/><path d="M8 9V6a4 4 0 0 1 8 0v3"/></svg></span><strong>Acessórios</strong><small>Ver categoria ›</small></button>
   </div>
   <div class="titulo-secao">
     <div>
