@@ -728,6 +728,10 @@ footer { padding-top:24px; }
   <section id="admin-vendedores" style="border:1px solid #d8c9c1;border-radius:10px;padding:16px;margin:22px 0;background:#fffaf4">
     <h3>Vendedores parceiros</h3>
     <p>Analise os cadastros recebidos. Somente vendedores aprovados terão um link exclusivo para divulgar o catálogo.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center">
+      <button type="button" class="acao-header" id="copiar-link-app-vendedor">Copiar link do app vendedor</button>
+      <a class="acao-header" href="https://lexxluttor.github.io/bela-modas-catalogo/" target="_blank" rel="noopener noreferrer">Abrir app vendedor</a>
+    </div>
     <div id="lista-vendedores" aria-live="polite">Carregue os cadastros para consultar os vendedores.</div>
     <button class="acao-header" id="atualizar-vendedores" type="button">Atualizar cadastros</button>
   </section>
@@ -1459,6 +1463,32 @@ document.getElementById("salvar-banner").addEventListener("click", async () => {
 function escaparTextoVendedor(valor) {
   return String(valor || "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
+const URL_APP_VENDEDOR = "https://lexxluttor.github.io/bela-modas-catalogo/";
+async function copiarLinkAppVendedor() {
+  try { await navigator.clipboard.writeText(URL_APP_VENDEDOR); alert("Link do app vendedor copiado!"); }
+  catch (_) { window.prompt("Copie o link do app vendedor:", URL_APP_VENDEDOR); }
+}
+document.getElementById("copiar-link-app-vendedor").addEventListener("click", copiarLinkAppVendedor);
+function linkWhatsAppAprovacaoVendedor(vendedor) {
+  let telefone = String(vendedor.telefone || "").replace(/\D/g, "");
+  if (/^\d{10,11}$/.test(telefone)) telefone = "55" + telefone;
+  if (!/^55[1-9]\d\d{8,9}$/.test(telefone)) return "";
+  const mensagem = [
+    "Olá, " + (vendedor.nome || "parceiro") + "! Tudo bem?",
+    "",
+    "Seu cadastro como vendedor parceiro da Bela Modas foi aprovado! 🎉",
+    "Seja bem-vindo(a) à nossa equipe de parceiros.",
+    "",
+    "Acesse o aplicativo do vendedor:",
+    URL_APP_VENDEDOR,
+    "",
+    "Entre com o e-mail e a senha que você cadastrou. No aplicativo, você poderá divulgar nossos produtos e acompanhar seus pedidos e comissões.",
+    "",
+    "Boas vendas! ❤️",
+    "Equipe Bela Modas"
+  ].join("\n");
+  return "https://wa.me/" + telefone + "?text=" + encodeURIComponent(mensagem);
+}
 let notificacoesVendedores = [];
 function atualizarNotificacoesVendedores(vendedores) {
   notificacoesVendedores = vendedores.filter(v => String(v.status || "pendente").trim().toLowerCase() === "pendente");
@@ -1535,12 +1565,12 @@ async function carregarVendedoresAdmin() {
       salvarComissao.onclick = () => salvarComissaoVendedor(v, comissaoInput, salvarComissao);
       acoes.appendChild(salvarComissao);
       if (String(v.status || "pendente").toLowerCase() !== "aprovado") {
-        const aprovar = document.createElement("button"); aprovar.type="button"; aprovar.className="botao-principal"; aprovar.textContent="Aprovar vendedor";
-        aprovar.onclick = () => atualizarStatusVendedor(v,"aprovado"); acoes.appendChild(aprovar);
+        const aprovar = document.createElement("button"); aprovar.type="button"; aprovar.className="botao-principal"; aprovar.textContent="Aprovar e abrir WhatsApp";
+        aprovar.onclick = () => atualizarStatusVendedor(v,"aprovado",aprovar); acoes.appendChild(aprovar);
       }
       if (String(v.status || "").toLowerCase() !== "reprovado") {
         const reprovar = document.createElement("button"); reprovar.type="button"; reprovar.className="acao-header"; reprovar.textContent="Reprovar";
-        reprovar.onclick = () => atualizarStatusVendedor(v,"reprovado"); acoes.appendChild(reprovar);
+        reprovar.onclick = () => atualizarStatusVendedor(v,"reprovado",reprovar); acoes.appendChild(reprovar);
       }
       if (String(v.status || "").toLowerCase() === "aprovado") {
         const reset = document.createElement("button"); reset.type="button"; reset.className="acao-header"; reset.textContent="Gerar / redefinir senha";
@@ -1551,9 +1581,20 @@ async function carregarVendedoresAdmin() {
         excluir.style.borderColor="#9b1c31"; excluir.style.color="#9b1c31";
         excluir.onclick = () => excluirVendedorAdmin(v,excluir); acoes.appendChild(excluir);
       }
+      if (String(v.status || "").toLowerCase() === "aprovado") {
+        const enviar = document.createElement("button");
+        enviar.type="button"; enviar.className="acao-header"; enviar.textContent="Enviar acesso pelo WhatsApp";
+        enviar.style.borderColor="#21864c"; enviar.style.color="#176b3b";
+        enviar.onclick = () => {
+          const link = linkWhatsAppAprovacaoVendedor(v);
+          if (!link) { alert("WhatsApp inválido ou não informado. Confira o telefone cadastrado ou copie o link do app vendedor."); return; }
+          window.open(link,"_blank","noopener,noreferrer");
+        };
+        acoes.appendChild(enviar);
+      }
       if (String(v.status || "").toLowerCase() === "aprovado" && v.codigo) {
         const link = "https://belamodas.github.io/?vendedor=" + encodeURIComponent(v.codigo) + "&nomeVendedor=" + encodeURIComponent(v.nome || "Parceiro");
-        const copiar = document.createElement("button"); copiar.type="button"; copiar.className="acao-header"; copiar.textContent="Copiar link do vendedor";
+        const copiar = document.createElement("button"); copiar.type="button"; copiar.className="acao-header"; copiar.textContent="Copiar link de divulgação";
         copiar.onclick = async () => {
           try { await navigator.clipboard.writeText(link); alert("Link exclusivo copiado!"); }
           catch (_) { window.prompt("Copie o link exclusivo do vendedor:",link); }
@@ -1790,13 +1831,36 @@ async function salvarComissaoVendedor(vendedor, input, botao) {
   } catch (err) { alert(err.message || "Não foi possível salvar a comissão."); }
   finally { botao.disabled = false; }
 }
-async function atualizarStatusVendedor(vendedor,status) {
-  if (!confirm((status === "aprovado" ? "Aprovar" : "Reprovar") + " o cadastro de " + (vendedor.nome || "vendedor") + "?")) return;
+async function atualizarStatusVendedor(vendedor,status,botao) {
+  const aprovando = status === "aprovado";
+  const link = aprovando ? linkWhatsAppAprovacaoVendedor(vendedor) : "";
+  const aviso = aprovando ? (link ? " e abrir o WhatsApp com a mensagem de boas-vindas" : " (WhatsApp inválido ou não informado)") : "";
+  if (!confirm((aprovando ? "Aprovar" : "Reprovar") + " o cadastro de " + (vendedor.nome || "vendedor") + aviso + "?")) return;
+  if (botao) botao.disabled = true;
+  let janela = null;
+  if (link) {
+    try {
+      janela = window.open("about:blank","_blank");
+      if (janela) janela.opener = null;
+    } catch (_) {}
+  }
   try {
     await BelaSync.atualizarVendedor(vendedor.id,status);
-    await carregarVendedoresAdmin();
-    alert(status === "aprovado" ? "Vendedor aprovado. O link exclusivo já pode ser copiado." : "Cadastro reprovado.");
-  } catch (err) { alert(err.message || "Não foi possível atualizar o cadastro."); }
+  } catch (err) {
+    try { if (janela && !janela.closed) janela.close(); } catch (_) {}
+    alert(err.message || "Não foi possível atualizar o cadastro.");
+    if (botao) botao.disabled = false;
+    return;
+  }
+  let whatsappAberto = false;
+  if (link && janela && !janela.closed) {
+    try { janela.location.href = link; whatsappAberto = true; } catch (_) {}
+  }
+  await carregarVendedoresAdmin();
+  if (aprovando && !whatsappAberto) {
+    alert(link ? "Vendedor aprovado! Toque em Enviar acesso pelo WhatsApp no cadastro para abrir a mensagem." : "Vendedor aprovado! Confira o telefone cadastrado ou copie o link do app vendedor para enviar o acesso.");
+  } else if (!aprovando) alert("Cadastro reprovado.");
+  if (botao) botao.disabled = false;
 }
 document.getElementById("atualizar-vendedores")?.addEventListener("click",carregarVendedoresAdmin);
 function interpretarTarifaEntregaAdmin() {
