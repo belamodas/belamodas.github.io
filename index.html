@@ -1576,6 +1576,7 @@ footer strong { color:#650817; }
     <button type="button" id="aplicar-cupom">Aplicar</button>
     <small id="status-cupom" style="grid-column:1/-1" role="status" aria-live="polite"></small>
   </div>
+  <small>Um cupom por compra. ESPECIALPROMO somente em promoções; cupons de frete somente para entrega.</small>
   <p id="resumo-cupom" hidden></p>
   <p><strong>Total: <span id="valor-total">R$ 0,00</span></strong></p>
   <label for="nome-cliente">Seu nome</label><input id="nome-cliente" placeholder="Como podemos te chamar?" autocomplete="name">
@@ -1624,7 +1625,7 @@ footer strong { color:#650817; }
 </div></div>
 
 
-<script src="sync.js?v=20261123-pedidos"></script>
+<script src="sync.js?v=20261205-estatisticas"></script>
 <script>
 "use strict";
 
@@ -1654,6 +1655,14 @@ function obterIndicacaoVendedor() {
     return dado;
   } catch (_) { return null; }
 }
+function eventoCatalogo(evento,produto={},categoria="") {
+  const vendedor=obterIndicacaoVendedor()?.codigo||"";
+  const origemURL=String(parametrosVendedor.get("origem")||"").toLowerCase();
+  const ref=document.referrer.toLowerCase();
+  const origem=vendedor?"vendedor":origemURL==="instagram"||ref.includes("instagram.com")?"instagram":origemURL==="whatsapp"||ref.includes("whatsapp.com")?"whatsapp":ref?"outro":"direto";
+  window.BelaSync?.registrarEventoCatalogo?.(evento,{origem,vendedor,produto:produto.codigo||"",categoria:categoria||produto.categoria||""});
+}
+eventoCatalogo("acesso");
 const formularioVendedor = document.getElementById("form-cadastro-vendedor");
 const apresentacaoVendedor = document.querySelector(".apresentacao-parceiro");
 document.getElementById("seguir-cadastro-vendedor")?.addEventListener("click", () => {
@@ -2127,6 +2136,7 @@ function mostrarProdutos() {
   });
 }
 async function compartilharCatalogo() {
+  eventoCatalogo("compartilhar_catalogo");
   const link = "https://belamodas.github.io/";
   if (typeof navigator.share === "function") {
     try {
@@ -2160,6 +2170,7 @@ function linkCompartilhamentoProduto(produto) {
   return url.toString();
 }
 async function compartilharProduto(produto) {
+  eventoCatalogo("compartilhar_produto",produto);
   const link = linkCompartilhamentoProduto(produto);
   const preco = produto.precoPromocional || produto.preco || "";
   const texto = [produto.nome || "Produto Bela Modas", preco ? "R$ " + String(preco).replace(".", ",") : "", "Bela Modas", link].filter(Boolean).join("\n");
@@ -2177,6 +2188,7 @@ async function compartilharProduto(produto) {
   }
 }
 function abrirProduto(produto) {
+  eventoCatalogo("visualizar_produto",produto);
   document.getElementById("modal-tipo").textContent = produto.categoria;
   document.getElementById("modal-nome").textContent = produto.nome;
   const precoModal = document.getElementById("modal-preco");
@@ -2467,6 +2479,7 @@ function adicionarAoCarrinho(codigo, tamanho = "", avisar = true) {
   else carrinho.push({ codigo, tamanho: String(tamanho || "").trim(), quantidade: 1 });
   invalidarCotacaoEntrega();
   atualizarCarrinho();
+  eventoCatalogo("sacola",p);
   if (avisar) alert("Produto adicionado à sacola!");
   return true;
 }
@@ -2516,10 +2529,10 @@ function atualizarCarrinho() {
     const linha = document.createElement("div"); linha.className = "item-carrinho";
     const texto = document.createElement("span"); texto.textContent = p.nome + (item.tamanho ? " — Tam. " + item.tamanho : "") + " × " + item.quantidade + " — " + p.preco;
     const remover = document.createElement("button"); remover.type = "button"; remover.textContent = "−"; remover.setAttribute("aria-label", "Remover uma unidade deste item");
-    remover.onclick = () => { item.quantidade--; if (item.quantidade <= 0) carrinho = carrinho.filter(x => x !== item); atualizarCarrinho(); };
+    remover.onclick = () => { item.quantidade--; if (item.quantidade <= 0) carrinho = carrinho.filter(x => x !== item); limparCupomAplicado("Reaplique o cupom, se necessário."); atualizarCarrinho(); };
     linha.append(texto, remover); area.appendChild(linha);
   });
-  document.getElementById("valor-total").textContent = moeda(total);
+  document.getElementById("valor-total").textContent = moeda(Math.max(0,total-descontoProdutosCupom()));
 }
 function abrirPainel(id) {
   document.getElementById(id).classList.add("aberto");
@@ -2596,44 +2609,51 @@ const resumoFrete = document.getElementById("resumo-frete");
 const botaoCalcularFrete = document.getElementById("calcular-frete");
 const avisoRetirada = document.getElementById("aviso-retirada");
 
-function atualizarResumoFrete() {
-  const retirada = tipoRecebimento.value === "retirada";
-  botaoCalcularFrete.hidden = retirada;
-  statusFrete.hidden = retirada;
-  resumoFrete.hidden = retirada || !cotacaoEntrega;
-  avisoRetirada.hidden = !retirada;
-  if (retirada) {
-    cotacaoEntrega = null;
-    document.getElementById("valor-total").textContent = moeda(Math.max(0,totalProdutosCarrinho()-Number(cupomAplicado?.desconto||0)));
-  } else if (cotacaoEntrega) {
-    document.getElementById("valor-frete").textContent = moeda(cotacaoEntrega.frete);
-    document.getElementById("total-com-frete").textContent = moeda(Math.max(0,totalProdutosCarrinho()-Number(cupomAplicado?.desconto||0)) + Number(cotacaoEntrega.frete));
+let cupomAplicado = null;
+let versaoCupom = 0;
+function descontoProdutosCupom(){return Number(cupomAplicado?.descontoProdutos ?? cupomAplicado?.desconto ?? 0);}
+function descontoFreteCupom(){return Number(cupomAplicado?.descontoFrete||0);}
+function totalProdutosCarrinho() {
+  return carrinho.reduce((s,i)=>{const p=produtos.find(x=>x.codigo===i.codigo);return s+(p?Number(p.precoFinalValor??p.precoValor??0)*i.quantidade:0);},0);
+}
+function enderecoCupom(){return ["rua-entrega","numero-entrega","complemento-entrega","bairro-entrega","cidade-entrega","estado-entrega"].map(id=>document.getElementById(id).value.trim()).concat(["Brasil",cepEntrega.value.trim()]).filter(Boolean).join(", ");}
+function dadosCupom(){
+  const entrega=tipoRecebimento.value==="entrega";
+  return {versaoCupons:2,codigoCupom:document.getElementById("codigo-cupom").value.trim().toUpperCase(),itens:carrinho.map(i=>({codigo:i.codigo,quantidade:i.quantidade})),recebimento:entrega?"entrega":"retirada",frete:entrega?Number(cotacaoEntrega?.frete||0):0,enderecoEntrega:entrega&&cotacaoEntrega?enderecoCupom():""};
+}
+function atualizarResumoFrete(){
+  const retirada=tipoRecebimento.value==="retirada";
+  botaoCalcularFrete.hidden=retirada;statusFrete.hidden=retirada;resumoFrete.hidden=retirada||!cotacaoEntrega;avisoRetirada.hidden=!retirada;
+  const total=Math.max(0,totalProdutosCarrinho()-descontoProdutosCupom());
+  document.getElementById("valor-total").textContent=moeda(total);
+  if(retirada){cotacaoEntrega=null;}
+  else if(cotacaoEntrega){
+    const frete=Math.max(0,Number(cotacaoEntrega.frete)-descontoFreteCupom());
+    document.getElementById("valor-frete").textContent=moeda(frete);
+    document.getElementById("total-com-frete").textContent=moeda(total+frete);
   }
 }
-let cupomAplicado = null;
-function totalProdutosCarrinho() {
-  return carrinho.reduce((s,i) => { const p=produtos.find(x=>x.codigo===i.codigo); return s+(p?Number(p.precoFinalValor ?? p.precoValor ?? 0)*i.quantidade:0); },0);
+function limparCupomAplicado(mensagem){
+  versaoCupom++;cupomAplicado=null;
+  const resumo=document.getElementById("resumo-cupom");resumo.hidden=true;resumo.textContent="";
+  document.getElementById("status-cupom").textContent=mensagem||"";
+  atualizarResumoFrete();
 }
-function limparCupomAplicado(mensagem) {
-  cupomAplicado=null;
-  const resumo=document.getElementById("resumo-cupom"); if(resumo){resumo.hidden=true;resumo.textContent="";}
-  const status=document.getElementById("status-cupom"); if(status&&mensagem)status.textContent=mensagem;
+function exibirCupom(resultado){
+  cupomAplicado=resultado;
+  const resumo=document.getElementById("resumo-cupom");resumo.hidden=false;
+  resumo.textContent="Cupom "+resultado.codigo+" aplicado: "+moeda(resultado.desconto)+" de desconto "+(resultado.escopo==="frete"?"no frete":resultado.escopo==="promocao"?"nos produtos em promoção":"nos produtos fora de promoção")+".";
+  document.getElementById("status-cupom").textContent="Cupom válido. Uso contabilizado ao finalizar.";
+  atualizarResumoFrete();
 }
-document.getElementById("aplicar-cupom")?.addEventListener("click",async()=>{
-  const codigo=document.getElementById("codigo-cupom").value.trim().toUpperCase();
-  const status=document.getElementById("status-cupom"),botao=document.getElementById("aplicar-cupom");
-  if(!codigo){limparCupomAplicado("Digite um código de cupom.");return;}
-  if(!carrinho.length){limparCupomAplicado("Adicione produtos à sacola primeiro.");return;}
-  botao.disabled=true;status.textContent="Validando cupom…";
-  try{
-    const resultado=await BelaSync.validarCupom({codigoCupom:codigo,itens:carrinho.map(i=>({codigo:i.codigo,quantidade:i.quantidade}))});
-    cupomAplicado=resultado;
-    document.getElementById("resumo-cupom").hidden=false;
-    document.getElementById("resumo-cupom").textContent="Cupom "+codigo+" aplicado. Desconto: "+moeda(resultado.desconto)+". Produtos em promoção não recebem desconto adicional.";
-    document.getElementById("valor-total").textContent=moeda(Math.max(0,totalProdutosCarrinho()-Number(resultado.desconto||0)));
-    status.textContent="Cupom válido. O uso será contabilizado ao finalizar o pedido.";
-    if (tipoRecebimento.value === "entrega" && cotacaoEntrega) document.getElementById("total-com-frete").textContent=moeda(Math.max(0,totalProdutosCarrinho()-Number(resultado.desconto||0))+Number(cotacaoEntrega.frete));
-  }catch(err){limparCupomAplicado(err.message||"Cupom inválido.");}
+document.getElementById("codigo-cupom").addEventListener("input",()=>limparCupomAplicado(""));
+document.getElementById("aplicar-cupom").addEventListener("click",async()=>{
+  limparCupomAplicado("");
+  const dados=dadosCupom(),versao=versaoCupom,botao=document.getElementById("aplicar-cupom");
+  if(!dados.codigoCupom||!carrinho.length){limparCupomAplicado("Informe o cupom e adicione produtos à sacola.");return;}
+  botao.disabled=true;document.getElementById("status-cupom").textContent="Validando cupom…";
+  try{const resultado=await BelaSync.validarCupom(dados);if(versao===versaoCupom)exibirCupom(resultado);}
+  catch(err){if(versao===versaoCupom)limparCupomAplicado(err.message||"Cupom inválido.");}
   finally{botao.disabled=false;}
 });
 let versaoEnderecoEntrega = 0;
@@ -2650,6 +2670,7 @@ function invalidarCotacaoEntrega() {
   versaoEnderecoEntrega++;
   clearTimeout(temporizadorFreteAutomatico);
   cotacaoEntrega = null;
+  limparCupomAplicado(document.getElementById("codigo-cupom").value.trim()?"Reaplique o cupom após as alterações.":"");
   if (statusFrete) {
     statusFrete.textContent = "Informe o CEP e o número para calcular a entrega automaticamente.";
     statusFrete.className = "status-cep";
@@ -2776,10 +2797,6 @@ document.getElementById("enviar-whatsapp").onclick = async () => {
     if (!(await conferirEstoqueDaSacola())) return;
     botaoEnviar.textContent = "Preparando pedido...";
   const nome = document.getElementById("nome-cliente").value.trim() || "Cliente";
-  if (document.getElementById("codigo-cupom").value.trim()) {
-    try { cupomAplicado = await BelaSync.validarCupom({codigoCupom:document.getElementById("codigo-cupom").value.trim(),itens:carrinho.map(i=>({codigo:i.codigo,quantidade:i.quantidade}))}); }
-    catch(err) { limparCupomAplicado(err.message || "O cupom não está mais válido."); alert(err.message || "O cupom não está mais válido."); return; }
-  }
   const pagamento = document.getElementById("forma-pagamento").value;
   const entrega = tipoRecebimento.value === "entrega";
   const rua = document.getElementById("rua-entrega").value.trim();
@@ -2795,7 +2812,10 @@ document.getElementById("enviar-whatsapp").onclick = async () => {
     alert("Calcule o valor da entrega antes de enviar o pedido pelo WhatsApp.");
     return;
   }
-  if (cupomAplicado && !document.getElementById("codigo-cupom").value.trim()) limparCupomAplicado("O cupom foi removido.");
+  if(document.getElementById("codigo-cupom").value.trim()){
+    try{exibirCupom(await BelaSync.validarCupom(dadosCupom()));}
+    catch(err){limparCupomAplicado(err.message||"Cupom inválido.");alert(err.message||"Cupom inválido.");return;}
+  }else limparCupomAplicado("");
   const linhas = [`Olá, Bela Modas! Meu nome é ${nome} e gostaria de fazer este pedido:`];
   const indicacao = obterIndicacaoVendedor();
   if (indicacao) linhas.push("Vendedor parceiro: " + (indicacao.nome || "Parceiro") + " (código: " + indicacao.codigo + ")");
@@ -2809,8 +2829,8 @@ document.getElementById("enviar-whatsapp").onclick = async () => {
   linhas.push(`Subtotal dos produtos: ${moeda(total)}`);
   if (cupomAplicado) {
     linhas.push("Cupom: "+cupomAplicado.codigo);
-    linhas.push("Desconto: "+moeda(cupomAplicado.desconto));
-    linhas.push("Total dos produtos com desconto: "+moeda(Math.max(0,total-Number(cupomAplicado.desconto||0))));
+    if(descontoProdutosCupom()>0){linhas.push("Desconto nos produtos: "+moeda(descontoProdutosCupom()));linhas.push("Total dos produtos com desconto: "+moeda(Math.max(0,total-descontoProdutosCupom())));}
+    if(descontoFreteCupom()>0)linhas.push("Desconto no frete: "+moeda(descontoFreteCupom()));
   }
   if (entrega) {
     linhas.push("Forma de recebimento: Entrega por motoboy");
@@ -2818,8 +2838,8 @@ document.getElementById("enviar-whatsapp").onclick = async () => {
     linhas.push("Bairro: " + bairro);
     linhas.push("Cidade/UF: " + cidade + "/" + document.getElementById("estado-entrega").value.trim());
     linhas.push("CEP: " + cep);
-    linhas.push("Frete: " + moeda(cotacaoEntrega.frete));
-    linhas.push("Total com entrega: " + moeda(total - Number(cupomAplicado?.desconto||0) + Number(cotacaoEntrega.frete)));
+    linhas.push("Frete: " + moeda(Math.max(0,Number(cotacaoEntrega.frete)-descontoFreteCupom())));
+    linhas.push("Total com entrega: " + moeda(Math.max(0,total-descontoProdutosCupom()) + Math.max(0,Number(cotacaoEntrega.frete)-descontoFreteCupom())));
   } else {
     linhas.push("Forma de recebimento: Retirada na loja");
   }
@@ -2846,7 +2866,7 @@ document.getElementById("enviar-whatsapp").onclick = async () => {
     }
     const pedidoId = ultimoIdPedido;
     const finalizado = await BelaSync.finalizarCheckout({
-      id: pedidoId, codigoVendedor: indicacao?.codigo || "",
+      versaoCupons:2, id: pedidoId, codigoVendedor: indicacao?.codigo || "",
       codigoCupom: cupomAplicado?.codigo || "", cliente: nome,
       itens: carrinho.map(i => ({codigo:i.codigo, tamanho:i.tamanho || "", quantidade:i.quantidade})),
       frete: entrega ? Number(cotacaoEntrega.frete || 0) : 0,
@@ -2859,6 +2879,14 @@ document.getElementById("enviar-whatsapp").onclick = async () => {
       throw new Error("O servidor ainda não confirmou o registro do pedido. Publique o novo Code.gs para ativar a central de pedidos.");
     }
     const numeroPedido = registrado.numeroPedido;
+    // Totais registrados pelo servidor prevalecem na mensagem final.
+    const prefixos=["Subtotal dos produtos:","Desconto nos produtos:","Total dos produtos com desconto:","Desconto no frete:","Frete:","Total com entrega:"];
+    for(let i=linhas.length-1;i>=0;i--)if(prefixos.some(p=>linhas[i].startsWith(p)))linhas.splice(i,1);
+    const dp=Number(finalizado.cupom?.descontoProdutos??finalizado.cupom?.desconto??0),df=Number(registrado.descontoFrete||0);
+    linhas.push("Subtotal dos produtos: "+moeda(Number(registrado.totalProdutos)+dp));
+    if(dp>0)linhas.push("Desconto nos produtos: "+moeda(dp));
+    linhas.push("Total dos produtos: "+moeda(registrado.totalProdutos));
+    if(entrega){if(df>0)linhas.push("Desconto no frete: "+moeda(df));linhas.push("Frete: "+moeda(registrado.frete));linhas.push("Total com entrega: "+moeda(registrado.total));}
     linhas.push("Pedido registrado: " + (numeroPedido ? "#"+numeroPedido : pedidoId));
   } catch (err) {
     alert("Não foi possível registrar o pedido: " + (err.message || "falha no servidor") + ". O pedido não será enviado ao WhatsApp para evitar perda do acompanhamento.");
@@ -2878,6 +2906,7 @@ document.getElementById("enviar-whatsapp").onclick = async () => {
 document.querySelectorAll(".categoria").forEach(botao => botao.addEventListener("click", () => {
   somentePromocoes = false;
   categoriaAtual = botao.dataset.categoria;
+  eventoCatalogo("categoria",{},categoriaAtual);
   subcategoriaAtual = "Todas";
   document.querySelectorAll(".categoria").forEach(item => item.classList.toggle("ativa", item === botao));
   renderSubcategorias();
@@ -2903,7 +2932,8 @@ document.getElementById("limpar-filtro-promocoes").addEventListener("click", () 
   renderSubcategorias();
   mostrarProdutos();
 });
-busca.addEventListener("input", mostrarProdutos);
+let timerPesquisaEstatistica;
+busca.addEventListener("input",()=>{mostrarProdutos();clearTimeout(timerPesquisaEstatistica);if(busca.value.trim())timerPesquisaEstatistica=setTimeout(()=>eventoCatalogo("pesquisa"),800);});
 document.getElementById("fechar").addEventListener("click", () => modal.classList.remove("aberto"));
 modal.addEventListener("click", e => { if (e.target === modal) modal.classList.remove("aberto"); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") { modal.classList.remove("aberto"); document.getElementById("painel-carrinho")?.classList.remove("aberto"); fecharSeletorTamanho(); } });
