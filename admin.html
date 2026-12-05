@@ -1303,6 +1303,41 @@ async function alterarComissaoProduto(produto, botao) {
   finally { botao.disabled=false; }
 }
 
+// O estoque exibido nos cards é exclusivamente o estoque consultado no Bela Caixa.
+let estoqueAdminPorBase = new Map();
+let consultaEstoqueAdmin = null;
+let estoqueAdminConsultadoEm = 0;
+function atualizarIndicadoresEstoqueAdmin(){
+  document.querySelectorAll("#lista-admin [data-estoque-base]").forEach(el=>{
+    const quantidade=estoqueAdminPorBase.get(el.dataset.estoqueBase);
+    el.textContent=Number.isFinite(quantidade)?"Estoque: "+quantidade:"";
+    el.hidden=!Number.isFinite(quantidade);
+    el.style.display=el.hidden?"none":"";
+  });
+}
+async function consultarEstoqueAdmin(){
+  if(!window.BelaSync?.estaLogado()||!produtos.some(p=>p.id_catalogo))return;
+  if(consultaEstoqueAdmin)return consultaEstoqueAdmin;
+  if(Date.now()-estoqueAdminConsultadoEm<20000)return;
+  estoqueAdminPorBase=new Map();
+  atualizarIndicadoresEstoqueAdmin();
+  consultaEstoqueAdmin=(async()=>{
+    try{
+      const grupos=await BelaSync.buscarEstoqueCatalogo();
+      const mapa=new Map();
+      for(const grupo of grupos){
+        const base=String(grupo.codigo_base||"").trim().toLowerCase();
+        const variacoes=grupo.variacoes;
+        if(!base||!Array.isArray(variacoes)||!variacoes.length)continue;
+        const quantidades=variacoes.map(v=>v.estoque==null||String(v.estoque).trim()===""?NaN:Number(v.estoque));
+        if(quantidades.every(n=>Number.isFinite(n)&&n>=0))mapa.set(base,quantidades.reduce((a,b)=>a+b,0));
+      }
+      estoqueAdminPorBase=mapa;
+    }catch(err){estoqueAdminPorBase=new Map();console.warn("Estoque do Bela Caixa indisponível no painel:",err.message);}
+    finally{estoqueAdminConsultadoEm=Date.now();consultaEstoqueAdmin=null;atualizarIndicadoresEstoqueAdmin();}
+  })();
+  return consultaEstoqueAdmin;
+}
 function renderListaAdmin() {
   const area = document.getElementById("lista-admin");
   const termo = (document.getElementById("busca-admin-produtos")?.value || "").toLocaleLowerCase("pt-BR").trim();
@@ -1323,7 +1358,12 @@ function renderListaAdmin() {
     const nome=document.createElement("div");nome.className="admin-produto-nome";nome.textContent=p.nome;
     const ref=document.createElement("div");ref.className="admin-produto-ref";ref.textContent="Referência: "+p.codigo;
     const preco=document.createElement("div");preco.className="admin-produto-preco";preco.textContent=p.preco || moeda(p.precoValor || 0);
-    const detalhe=document.createElement("div");detalhe.className="admin-produto-detalhe";detalhe.textContent=`Estoque: ${p.estoque ?? 0} · ${p.disponibilidade || (p.ativo ? "Ativo" : "Inativo")}`;
+    const detalhe=document.createElement("div");detalhe.className="admin-produto-detalhe";
+    detalhe.dataset.estoqueBase=String(p.id_catalogo||"").trim().toLowerCase();
+    const quantidade=estoqueAdminPorBase.get(detalhe.dataset.estoqueBase);
+    detalhe.hidden=!Number.isFinite(quantidade);
+    detalhe.style.display=detalhe.hidden?"none":"";
+    detalhe.textContent=detalhe.hidden?"":"Estoque: "+quantidade;
     const destaqueLabel=document.createElement("label");destaqueLabel.className="admin-produto-destaque";
     const destaqueCheck=document.createElement("input");destaqueCheck.type="checkbox";destaqueCheck.checked=Boolean(p.destaque);
     destaqueCheck.setAttribute("aria-label",`${p.destaque ? "Remover" : "Adicionar"} ${p.nome} aos destaques`);
@@ -1338,8 +1378,10 @@ function renderListaAdmin() {
     acoes.append(editar,promocao,comissao,apagar);
     info.append(categoria,nome,ref,preco,detalhe,destaqueLabel,acoes);card.append(foto,info);area.appendChild(card);
   });
+  consultarEstoqueAdmin();
 }
 document.getElementById("busca-admin-produtos")?.addEventListener("input",renderListaAdmin);
+window.addEventListener("focus",()=>{if(!document.getElementById("secao-admin-produtos").hidden)consultarEstoqueAdmin();});
 function renderFotosExistentes() {
   const area = document.getElementById("fotos-atuais"); area.replaceChildren();
   if (!codigoEmEdicao || !fotosExistentesEdicao.length) {
@@ -1413,6 +1455,7 @@ async function carregarProdutos() {
   salvarCacheProdutos();
   mostrarProdutos();
   renderDestaques();
+  if(window.BelaSync?.estaLogado())renderListaAdmin();
 }
 async function carregarBannerAdmin() {
   const area = document.getElementById("admin-banner-atual");
@@ -2012,6 +2055,7 @@ document.querySelectorAll("[data-admin-aba]").forEach(botao => {
   botao.addEventListener("click", () => {
     const aba = botao.dataset.adminAba;
     if(aba==="estatisticas")carregarEstatisticasAdmin();
+    if(aba==="produtos")consultarEstoqueAdmin();
     document.querySelectorAll("[data-admin-aba]").forEach(item => {
       const ativo = item === botao;
       item.classList.toggle("ativo", ativo);
