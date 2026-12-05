@@ -687,6 +687,7 @@ footer { padding-top:24px; }
     <button type="button" data-admin-aba="vendedores" aria-selected="false"><span>🤝</span>Vendedores</button>
     <button type="button" data-admin-aba="pedidos" aria-selected="false"><span>📦</span>Pedidos</button>
     <button type="button" data-admin-aba="cupons" aria-selected="false"><span>🎟️</span>Cupons</button>
+    <button type="button" data-admin-aba="estatisticas" aria-selected="false"><span>📊</span>Estatísticas</button>
     <button type="button" data-admin-aba="entregas" aria-selected="false"><span>🚚</span>Entregas</button>
     <button type="button" data-admin-aba="pagamentos" aria-selected="false"><span>💸</span>Pagamentos</button>
   </nav>
@@ -747,12 +748,21 @@ footer { padding-top:24px; }
     <div id="lista-pedidos-vendedores" aria-live="polite">Carregando pedidos registrados…</div>
     <button class="acao-header" id="atualizar-pedidos-vendedores" type="button">Atualizar pedidos</button>
   </section>
-  <section class="admin-secao" id="secao-admin-cupons" hidden>
+  <section class="admin-secao" id="secao-admin-estatisticas" hidden>
+  <h3>Estatísticas do catálogo</h3>
+  <p>Indicadores aproximados a partir da implantação. Compartilhamentos representam ações de compartilhar, não mensagens entregues.</p>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <label>Período <select id="periodo-estatisticas"><option value="1">Hoje</option><option value="7" selected>7 dias</option><option value="30">30 dias</option><option value="90">90 dias</option></select></label>
+    <button class="acao-header" type="button" id="atualizar-estatisticas">Atualizar</button>
+  </div>
+  <div id="resultado-estatisticas" aria-live="polite" style="display:grid;gap:16px;margin-top:15px"></div>
+</section>
+<section class="admin-secao" id="secao-admin-cupons" hidden>
 <section id="admin-cupons" style="border:1px solid #d8c9c1;border-radius:10px;padding:16px;margin:22px 0;background:#fffaf4">
-    <h3>Cupons de desconto</h3><p>Cupons globais, compartilhados entre todos os clientes. Produtos com preço promocional ficam fora do desconto.</p>
+    <h3>Cupons de desconto</h3><p>Apenas um cupom por compra. Cupons comuns: produtos sem promoção. ESPECIALPROMO: somente produtos em promoção. Cupons de frete: somente entrega.</p>
     <form id="form-cupom-admin" style="display:grid;gap:8px;max-width:560px">
-      <label for="cupom-admin-codigo">Código</label><input id="cupom-admin-codigo" required maxlength="30" placeholder="EX: BELA10">
-      <label for="cupom-admin-tipo">Tipo de desconto</label><select id="cupom-admin-tipo"><option value="percentual">Percentual (%)</option><option value="fixo">Valor fixo (R$)</option></select>
+      <label for="cupom-admin-codigo">Código</label><input id="cupom-admin-codigo" required maxlength="30" placeholder="EX: BELA10 ou ESPECIALPROMO"><small>Use o código ESPECIALPROMO para descontos exclusivos sobre preços promocionais. Para frete grátis, selecione Frete — percentual e informe 100.</small>
+      <label for="cupom-admin-tipo">Tipo de desconto</label><select id="cupom-admin-tipo"><option value="percentual">Produtos — percentual (%)</option><option value="fixo">Produtos — valor fixo (R$)</option><option value="frete_percentual">Frete — percentual (%)</option><option value="frete_fixo">Frete — valor fixo (R$)</option></select>
       <label for="cupom-admin-valor">Valor</label><input id="cupom-admin-valor" type="number" min="0.01" step="0.01" required>
       <label for="cupom-admin-inicio">Início (opcional)</label><input id="cupom-admin-inicio" type="datetime-local">
       <label for="cupom-admin-fim">Validade até (opcional)</label><input id="cupom-admin-fim" type="datetime-local">
@@ -813,7 +823,7 @@ footer { padding-top:24px; }
   </section>
 </div>
 
-<script src="sync.js?v=20261123-pedidos"></script>
+<script src="sync.js?v=20261205-estatisticas"></script>
 <script>
 "use strict";
 
@@ -1650,7 +1660,7 @@ function renderPedidosAdmin(){
   const titulo=document.createElement("strong");
   const data=p.criadoEm?new Date(p.criadoEm):null;
   titulo.textContent="Pedido #"+(p.numeroPedido||String(p.id||"").slice(0,8)||"—")+" · "+(p.cliente||"Cliente")+(data&&!isNaN(data)?" · "+data.toLocaleString("pt-BR"):"");
-  const resumo=document.createElement("span");resumo.textContent="Produtos: "+moedaAdmin(p.totalProdutos)+(p.codigoCupom?" · Cupom "+p.codigoCupom+" (-"+moedaAdmin(p.descontoCupom)+")":"")+" · Frete: "+moedaAdmin(p.frete)+" · Total: "+moedaAdmin(p.total)+(origem==="vendedor"?" · Comissão: "+moedaAdmin(p.comissao):"");
+  const resumo=document.createElement("span");resumo.textContent="Produtos: "+moedaAdmin(p.totalProdutos)+(p.codigoCupom?" · Cupom "+p.codigoCupom+" (-"+moedaAdmin(Number(p.descontoCupom||0)+Number(p.descontoFrete||0))+")":"")+" · Frete: "+moedaAdmin(p.frete)+" · Total: "+moedaAdmin(p.total)+(origem==="vendedor"?" · Comissão: "+moedaAdmin(p.comissao):"");
   const itens=document.createElement("small");try{const dados=Array.isArray(p.itens)?p.itens:JSON.parse(p.itens);itens.textContent=dados.map(i=>(i.nome||i.codigo||"Produto")+" ×"+(i.quantidade||1)+(i.tamanho?" · "+i.tamanho:"")).join(" | ");}catch(_){itens.textContent="Itens não disponíveis";}
   const status=document.createElement("select");
   [["aguardando","Aguardando"],["confirmando","Confirmando"],["finalizado","Finalizado"],["cancelada","Cancelado"]].forEach(([v,n])=>{const op=document.createElement("option");op.value=v;op.textContent=n;status.appendChild(op);});
@@ -1712,6 +1722,40 @@ async function carregarPedidosVendedoresAdmin(){
 document.getElementById("filtro-origem-pedidos-admin").addEventListener("change",renderPedidosAdmin);
 document.getElementById("filtro-status-pedidos-admin").addEventListener("change",renderPedidosAdmin);
 
+let versaoEstatisticasAdmin=0;
+async function carregarEstatisticasAdmin(){
+ const area=document.getElementById("resultado-estatisticas"),versao=++versaoEstatisticasAdmin;
+ area.textContent="Carregando estatísticas…";
+ try{
+  const d=await BelaSync.estatisticasCatalogo(Number(document.getElementById("periodo-estatisticas").value));
+  if(versao!==versaoEstatisticasAdmin)return;
+  const r=d.resumo||{},n=v=>Number(v||0).toLocaleString("pt-BR");
+  area.replaceChildren();
+  const nota=document.createElement("small");nota.textContent=d.inicio+" a "+d.fim+(d.amostraLimitada?" · Amostra limitada aos 50 mil eventos mais recentes.":"");area.append(nota);
+  const grade=document.createElement("div");grade.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px";
+  const compart=(r.compartilhar_catalogo||0)+(r.compartilhar_produto||0)+(r.compartilhar_vendedor||0);
+  for(const [rotulo,valor] of [["Acessos",r.acesso],["Visitantes estimados",d.visitantesEstimados],["Compartilhamentos",compart],["Catálogo compartilhado",r.compartilhar_catalogo],["Produtos compartilhados",r.compartilhar_produto],["Visualizações de produtos",r.visualizar_produto],["Adições à sacola",r.sacola],["Pesquisas",r.pesquisa],["Pedidos",d.pedidos],["Finalizados",d.finalizados],["Cancelados",d.cancelados]]){
+    const card=document.createElement("div");card.style.cssText="padding:12px;border:1px solid #e5d4bd;border-radius:10px;background:#fffaf4";
+    const valorEl=document.createElement("strong");valorEl.style.cssText="display:block;font-size:23px;color:#74172c";valorEl.textContent=n(valor);
+    const legenda=document.createElement("small");legenda.textContent=rotulo;card.append(valorEl,legenda);grade.append(card);
+  }area.append(grade);
+  function tabela(titulo,cabecalhos,linhas){
+    const sec=document.createElement("section"),h=document.createElement("h4");h.textContent=titulo;sec.append(h);
+    if(!linhas.length){const p=document.createElement("p");p.textContent="Sem registros no período.";sec.append(p);area.append(sec);return;}
+    const wrap=document.createElement("div");wrap.style.overflowX="auto";const table=document.createElement("table");table.style.cssText="width:100%;border-collapse:collapse;font-size:13px";
+    for(const [i,row] of [cabecalhos,...linhas].entries()){const tr=document.createElement("tr");for(const cell of row){const td=document.createElement(i?"td":"th");td.style.cssText="padding:8px;text-align:left;border-bottom:1px solid #e5d4bd";td.textContent=String(cell??"");tr.append(td);}table.append(tr);}wrap.append(table);sec.append(wrap);area.append(sec);
+  }
+  const mapaOrigem={direto:"Direto / não identificado",instagram:"Instagram",whatsapp:"WhatsApp",vendedor:"Vendedor parceiro",outro:"Outro",app_vendedor:"App vendedor"};
+  tabela("Movimentação diária",["Dia","Acessos","Compart.","Sacola","Pedidos"],(d.porDia||[]).map(x=>[x.dia,n(x.acesso),n(x.compartilhamentos),n(x.sacola),n(x.pedidos)]));
+  tabela("Origem dos acessos",["Origem","Acessos"],Object.entries(d.origens||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>[mapaOrigem[k]||k,n(v)]));
+  tabela("Categorias mais procuradas",["Categoria","Ações"],Object.entries(d.categorias||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>[k,n(v)]));
+  tabela("Horários de maior movimento",["Hora","Acessos"],Object.entries(d.horarios||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>[k+"h",n(v)]));
+  tabela("Produtos mais procurados",["Produto (referência)","Visualizações","Compart.","Sacola"],(d.produtos||[]).map(({chave,valor:v})=>[chave,n(v.visualizar_produto),n((v.compartilhar_produto||0)+(v.compartilhar_vendedor||0)),n(v.sacola)]));
+  tabela("Desempenho dos vendedores",["Código","Acessos","Compart.","Pedidos","Finalizados"],(d.vendedores||[]).map(({chave,valor:v})=>[chave,n(v.acesso),n(v.compartilhamentos),n(v.pedidos),n(v.finalizados)]));
+ }catch(e){if(versao===versaoEstatisticasAdmin)area.textContent=e.message||"Não foi possível carregar as estatísticas.";}
+}
+document.getElementById("periodo-estatisticas").addEventListener("change",carregarEstatisticasAdmin);
+document.getElementById("atualizar-estatisticas").addEventListener("click",carregarEstatisticasAdmin);
 async function carregarCuponsAdmin(){
  const area=document.getElementById("lista-cupons-admin");if(!area)return;
  area.textContent="Carregando cupons…";
@@ -1720,7 +1764,7 @@ async function carregarCuponsAdmin(){
   if(!cupons.length){area.textContent="Nenhum cupom cadastrado.";return;}
   cupons.forEach(c=>{
    const linha=document.createElement("div");linha.style.cssText="padding:10px 0;border-bottom:1px solid #e5d4bd;display:flex;gap:10px;align-items:center;flex-wrap:wrap";
-   const info=document.createElement("span");info.textContent=c.codigo+" · "+(c.tipo==="percentual"?c.valor+"%":moedaAdmin(c.valor))+" · usos "+c.usos+(c.limiteUsos?" / "+c.limiteUsos:" / ilimitado")+" · "+(c.ativo?"Ativo":"Inativo");
+   const info=document.createElement("span");info.textContent=c.codigo+" · "+(String(c.tipo).endsWith("percentual")?c.valor+"%":moedaAdmin(c.valor))+" · "+(c.escopo==="promocao"?"Promoções":c.escopo==="frete"?"Frete":"Produtos normais")+" · usos "+c.usos+(c.limiteUsos?" / "+c.limiteUsos:" / ilimitado")+" · "+(c.ativo?"Ativo":"Inativo");
    const toggle=document.createElement("button");toggle.type="button";toggle.textContent=c.ativo?"Desativar":"Ativar";toggle.onclick=async()=>{toggle.disabled=true;try{await BelaSync.alternarCupom(c.codigo,!c.ativo);await carregarCuponsAdmin();}catch(e){alert(e.message||"Falha ao alterar cupom.");}finally{toggle.disabled=false;}};
    linha.append(info,toggle);area.appendChild(linha);
   });
@@ -1967,6 +2011,7 @@ document.getElementById("form-login").addEventListener("submit", async e => {
 document.querySelectorAll("[data-admin-aba]").forEach(botao => {
   botao.addEventListener("click", () => {
     const aba = botao.dataset.adminAba;
+    if(aba==="estatisticas")carregarEstatisticasAdmin();
     document.querySelectorAll("[data-admin-aba]").forEach(item => {
       const ativo = item === botao;
       item.classList.toggle("ativo", ativo);
