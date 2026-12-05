@@ -1438,7 +1438,7 @@ footer strong { color:#650817; }
   <section class="menu-parceiros" role="dialog" aria-modal="true" aria-label="Menu de parceiros">
     <button type="button" class="fechar-menu-parceiros" id="fechar-menu-parceiros" aria-label="Fechar">×</button>
     <div class="cabecalho-menu-parceiros"><strong>Bela Modas</strong><small>Área de parceiros e atendimento</small></div>
-    <details class="cadastro-vendedor">
+    <details class="cadastro-vendedor" id="programa-parceiros">
     <summary>Seja um vendedor parceiro da Bela Modas</summary>
     <div class="apresentacao-parceiro">
       <h3>Seja um Vendedor Parceiro Bela Modas!</h3>
@@ -3067,6 +3067,16 @@ botaoFecharMenuParceiros.addEventListener("click",()=>{
   } else fecharMenuParceiros();
 });
 menuParceiros.addEventListener("click",e=>{if(e.target===menuParceiros)fecharMenuParceiros();});
+// Link público de convite: abre a apresentação, sem pular para o cadastro.
+if(parametrosVendedor.get("programa")==="parceiros"){
+  botaoMenuParceiros.click();
+  secoesParceiros.forEach(secao=>{secao.open=false;});
+  apresentacaoVendedor.hidden=false;
+  formularioVendedor.hidden=true;
+  document.getElementById("programa-parceiros").open=true;
+  atualizarModoMenuParceiros();
+  menuParceiros.querySelector(".menu-parceiros").scrollTop=0;
+}
 document.addEventListener("keydown",e=>{
   if(e.key==="Escape"&&!menuParceiros.hidden){
     if(menuParceiros.classList.contains("modo-pagina")){
