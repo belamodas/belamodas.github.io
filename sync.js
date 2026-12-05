@@ -486,6 +486,42 @@
   async function registrarPedidoVendedor(pedido) {
     return requisicaoPost({ acao: "registrarPedidoVendedor", pedido });
   }
+  async function estatisticasCatalogo(dias) {
+    exigirSessao();
+    return requisicaoPost({acao:"estatisticasCatalogo",token:tokenAdmin,dias:String(dias)});
+  }
+  // Eventos anonimizados, em lotes e sem bloquear navegação ou compra.
+  const filaEstatisticas=[];
+  const idEstatistica=()=>gerarNonce();
+  function idLocalEstatistica(storage,chave) {
+    try {let id=storage.getItem(chave);if(!id){id=idEstatistica();storage.setItem(chave,id);}return id;}catch(_){return idEstatistica();}
+  }
+  let visitanteEstatistica="",sessaoEstatistica="",timerEstatistica;
+  function enviarEstatisticas() {
+    clearTimeout(timerEstatistica);
+    if(!filaEstatisticas.length)return;
+    const lote=filaEstatisticas.splice(0,15);
+    const dados=new URLSearchParams({acao:"registrarEstatisticas",nonce:gerarNonce(),eventos:JSON.stringify(lote)});
+    // Sem confirmação de entrega: métricas aproximadas, não dados financeiros.
+    try {
+      if(!navigator.sendBeacon || !navigator.sendBeacon(CONFIG.API_URL,dados)){
+        fetch(CONFIG.API_URL,{method:"POST",mode:"no-cors",body:dados,keepalive:true}).catch(()=>{});
+      }
+    }catch(_){}
+    if(filaEstatisticas.length)timerEstatistica=setTimeout(enviarEstatisticas,100);
+  }
+  function registrarEventoCatalogo(evento,dados={}) {
+    try {
+      if(!visitanteEstatistica){try{visitanteEstatistica=idLocalEstatistica(localStorage,"bela_stat_visitante");}catch(_){visitanteEstatistica=idEstatistica();}}
+      if(!sessaoEstatistica){try{sessaoEstatistica=idLocalEstatistica(sessionStorage,"bela_stat_sessao");}catch(_){sessaoEstatistica=idEstatistica();}}
+      filaEstatisticas.push({id:idEstatistica(),sessao:sessaoEstatistica,visitante:visitanteEstatistica,evento,origem:dados.origem||"direto",vendedor:dados.vendedor||"",produto:dados.produto||"",categoria:dados.categoria||""});
+      clearTimeout(timerEstatistica);
+      if(filaEstatisticas.length>=15)enviarEstatisticas();else timerEstatistica=setTimeout(enviarEstatisticas,2500);
+    }catch(_){}
+  }
+  window.addEventListener("pagehide",enviarEstatisticas);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)enviarEstatisticas();});
+
   async function validarCupom(pedido) {
     return requisicaoPost({ acao: "validarCupom", pedido });
   }
@@ -619,6 +655,8 @@
     trocarSenhaVendedor,
     sairVendedor,
     registrarPedidoVendedor,
+    estatisticasCatalogo,
+    registrarEventoCatalogo,
     validarCupom,
     finalizarCheckout,
     listarCupons,
