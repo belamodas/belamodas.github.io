@@ -2161,19 +2161,23 @@ async function compartilharCatalogo() {
 }
 document.getElementById("compartilhar-catalogo").addEventListener("click", compartilharCatalogo);
 function linkCompartilhamentoProduto(produto) {
-  const url = new URL(window.location.origin + window.location.pathname);
+  const url = new URL("https://bela-modas-preview.summer-forest-9396.workers.dev/produto");
   url.searchParams.set("produto", String(produto.codigo || ""));
-  if (codigoVendedor) {
-    url.searchParams.set("vendedor", codigoVendedor);
-    if (nomeVendedor) url.searchParams.set("nomeVendedor", nomeVendedor);
+  const indicacao = obterIndicacaoVendedor();
+  const vendedor = codigoVendedor || indicacao?.codigo;
+  const nome = codigoVendedor ? nomeVendedor : indicacao?.nome;
+  if (vendedor) {
+    url.searchParams.set("vendedor", vendedor);
+    if (nome) url.searchParams.set("nomeVendedor", nome);
   }
   return url.toString();
 }
 async function compartilharProduto(produto) {
   eventoCatalogo("compartilhar_produto",produto);
   const link = linkCompartilhamentoProduto(produto);
-  const preco = produto.precoPromocional || produto.preco || "";
-  const texto = [produto.nome || "Produto Bela Modas", preco ? "R$ " + String(preco).replace(".", ",") : "", "Bela Modas", link].filter(Boolean).join("\n");
+  const valor = Number(produto.precoFinalValor ?? produto.precoValor ?? 0);
+  const preco = valor > 0 ? moeda(valor) : "Consulte o preço";
+  const texto = [produto.nome || "Produto Bela Modas", preco, "Bela Modas"].join("\n");
   try {
     if (navigator.share) {
       await navigator.share({ title: produto.nome || "Bela Modas", text: texto, url: link });
