@@ -16,11 +16,34 @@
   let tokenAdmin = null;
   let sessaoValidaAte = 0;
   let tokenVendedor = null;
+  const CHAVE_NAVEGADOR_ADMIN = "bela_stat_navegador_admin";
+  let navegadorAdmin = false;
+  function marcarNavegadorAdmin() {
+    navegadorAdmin = true;
+    try { localStorage.setItem(CHAVE_NAVEGADOR_ADMIN, "1"); } catch (_) {}
+  }
+  function ignorarEstatisticasAdmin() {
+    if (navegadorAdmin || /(?:^|\/)admin\.html\/?$/i.test(location.pathname)) return true;
+    try {
+      if (localStorage.getItem(CHAVE_NAVEGADOR_ADMIN) === "1") return true;
+      const sessao = JSON.parse(localStorage.getItem("bela_admin_sessao") || "null");
+      if (sessao?.token && Number(sessao.validadeAte) > Date.now()) {
+        marcarNavegadorAdmin();
+        return true;
+      }
+    } catch (_) {}
+    if (tokenAdmin && Date.now() < sessaoValidaAte) {
+      marcarNavegadorAdmin();
+      return true;
+    }
+    return false;
+  }
   try {
     const sessaoSalva = JSON.parse(localStorage.getItem("bela_admin_sessao") || "null");
     if (sessaoSalva && sessaoSalva.token && Number(sessaoSalva.validadeAte) > Date.now()) {
       tokenAdmin = String(sessaoSalva.token);
       sessaoValidaAte = Number(sessaoSalva.validadeAte);
+      marcarNavegadorAdmin();
     } else {
       localStorage.removeItem("bela_admin_sessao");
     }
@@ -337,6 +360,7 @@
 
     tokenAdmin = result.token;
     sessaoValidaAte = Date.now() + Number(result.validadeSegundos) * 1000;
+    marcarNavegadorAdmin();
     try {
       localStorage.setItem("bela_admin_sessao", JSON.stringify({
         token: tokenAdmin,
@@ -499,6 +523,7 @@
   let visitanteEstatistica="",sessaoEstatistica="",timerEstatistica;
   function enviarEstatisticas() {
     clearTimeout(timerEstatistica);
+    if(ignorarEstatisticasAdmin()){filaEstatisticas.length=0;return;}
     if(!filaEstatisticas.length)return;
     const lote=filaEstatisticas.splice(0,15);
     const dados=new URLSearchParams({acao:"registrarEstatisticas",nonce:gerarNonce(),eventos:JSON.stringify(lote)});
@@ -512,6 +537,7 @@
   }
   function registrarEventoCatalogo(evento,dados={}) {
     try {
+      if(ignorarEstatisticasAdmin())return;
       if(!visitanteEstatistica){try{visitanteEstatistica=idLocalEstatistica(localStorage,"bela_stat_visitante");}catch(_){visitanteEstatistica=idEstatistica();}}
       if(!sessaoEstatistica){try{sessaoEstatistica=idLocalEstatistica(sessionStorage,"bela_stat_sessao");}catch(_){sessaoEstatistica=idEstatistica();}}
       filaEstatisticas.push({id:idEstatistica(),sessao:sessaoEstatistica,visitante:visitanteEstatistica,evento,origem:dados.origem||"direto",vendedor:dados.vendedor||"",produto:dados.produto||"",categoria:dados.categoria||""});
