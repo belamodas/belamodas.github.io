@@ -676,6 +676,8 @@ footer { padding-top:24px; }
     <form id="form-login">
       <label for="admin-senha">Senha administrativa</label>
       <input id="admin-senha" name="password" type="password" autocomplete="current-password" minlength="12" required>
+      <label><input id="admin-manter-conectado" type="checkbox" style="width:auto"> Manter conectado neste aparelho por 7 dias</label>
+      <p id="status-sessao-admin" role="status" aria-live="polite" hidden></p>
       <button class="botao-principal" type="submit">Entrar</button>
     </form>
   </div>
@@ -823,7 +825,7 @@ footer { padding-top:24px; }
   </section>
 </div>
 
-<script src="sync.js?v=20261205-estatisticas"></script>
+<script src="sync.js?v=20261206-sessao-admin"></script>
 <script>
 "use strict";
 
@@ -2045,8 +2047,13 @@ document.getElementById("form-login").addEventListener("submit", async e => {
   const botao = e.submitter || e.target.querySelector("button[type=submit]");
   botao.disabled = true;
   try {
-    await BelaSync.entrar(document.getElementById("admin-senha").value);
+    const manterConectado = document.getElementById("admin-manter-conectado").checked;
+    const sessao = await BelaSync.entrar(document.getElementById("admin-senha").value, manterConectado);
+    if (manterConectado && !sessao.manterConectado) {
+      alert("Seu acesso foi liberado, mas não foi possível manter a sessão neste aparelho.");
+    }
     document.getElementById("admin-senha").value = "";
+    document.getElementById("status-sessao-admin").hidden = true;
     await Promise.allSettled([carregarProdutos(), carregarBannerAdmin(), carregarConfigEntregasAdmin()]); atualizarPainelAdmin();
   } catch (err) { alert(err.message || "Falha ao entrar."); }
   finally { botao.disabled = false; }
@@ -2066,7 +2073,15 @@ document.querySelectorAll("[data-admin-aba]").forEach(botao => {
     });
   });
 });
-document.getElementById("sair-admin").onclick = () => { BelaSync.sair(); atualizarPainelAdmin(); };
+document.getElementById("sair-admin").onclick = async () => {
+  const encerramento = BelaSync.sair();
+  document.getElementById("admin-manter-conectado").checked = false;
+  atualizarPainelAdmin();
+  try { await encerramento; }
+  catch (err) {
+    alert("Você saiu deste aparelho. Não foi possível confirmar o encerramento no servidor.");
+  }
+};
 document.getElementById("cancelar-edicao").onclick = limparFormulario;
 document.getElementById("admin-foto").addEventListener("change", () => {
   const novas = document.getElementById("admin-foto").files.length;
@@ -2239,7 +2254,27 @@ document.getElementById("nav-config").addEventListener("click", () => document.g
 
 // Esta página é exclusiva da administração: abre o painel automaticamente.
 document.getElementById("painel-admin").classList.add("aberto");
-atualizarPainelAdmin();
+(async function restaurarAcessoAdmin() {
+  if (!BelaSync.estaLogado()) return;
+  const form = document.getElementById("form-login");
+  const controles = [...form.querySelectorAll("input, button")];
+  const status = document.getElementById("status-sessao-admin");
+  controles.forEach(controle => { controle.disabled = true; });
+  status.hidden = false;
+  status.textContent = "Verificando a sessão…";
+  try {
+    if (await BelaSync.confirmarSessaoAdmin()) {
+      status.hidden = true;
+      atualizarPainelAdmin();
+    } else {
+      status.textContent = "Sua sessão expirou. Entre novamente.";
+    }
+  } catch (err) {
+    status.textContent = "Não foi possível verificar a sessão. Recarregue a página para tentar novamente.";
+  } finally {
+    controles.forEach(controle => { controle.disabled = false; });
+  }
+})();
 </script>
 
 </body>
