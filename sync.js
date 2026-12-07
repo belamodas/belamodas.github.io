@@ -13,6 +13,7 @@
     MAX_FOTO_BYTES: 5 * 1024 * 1024
   };
 
+  const CHAVE_SESSAO_ADMIN = "bela_admin_sessao";
   let tokenAdmin = null;
   let sessaoValidaAte = 0;
   let tokenVendedor = null;
@@ -38,16 +39,22 @@
     }
     return false;
   }
-  try {
-    const sessaoSalva = JSON.parse(localStorage.getItem("bela_admin_sessao") || "null");
-    if (sessaoSalva && sessaoSalva.token && Number(sessaoSalva.validadeAte) > Date.now()) {
-      tokenAdmin = String(sessaoSalva.token);
-      sessaoValidaAte = Number(sessaoSalva.validadeAte);
-      marcarNavegadorAdmin();
-    } else {
-      localStorage.removeItem("bela_admin_sessao");
+  function restaurarSessaoAdmin() {
+    for (const tipo of ["sessionStorage", "localStorage"]) {
+      try {
+        const armazenamento = window[tipo];
+        const sessao = JSON.parse(armazenamento.getItem(CHAVE_SESSAO_ADMIN) || "null");
+        if (sessao?.token && Number(sessao.validadeAte) > Date.now()) {
+          tokenAdmin = String(sessao.token);
+          sessaoValidaAte = Number(sessao.validadeAte);
+          marcarNavegadorAdmin();
+          return;
+        }
+        armazenamento.removeItem(CHAVE_SESSAO_ADMIN);
+      } catch (_) {}
     }
-  } catch (_) {}
+  }
+  if (/(?:^|\/)admin\.html\/?$/i.test(location.pathname)) restaurarSessaoAdmin();
   try { tokenVendedor = localStorage.getItem("bela_vendedor_token") || null; } catch (_) {}
 
   function verificarConfiguracao() {
@@ -344,36 +351,42 @@
     });
   }
 
-  async function entrar(senha) {
+  async function entrar(senha, manterConectado = false) {
     if (!senha || senha.length < 12) {
       throw new Error("Informe a senha administrativa.");
     }
 
     const result = await requisicaoPost({
       acao: "login",
-      senha
+      senha,
+      manterConectado
     });
 
-    if (!result?.token || !Number(result.validadeSegundos)) {
+    if (!result?.token || !Number.isFinite(Number(result.validadeSegundos)) || Number(result.validadeSegundos) <= 0) {
       throw new Error("Não foi possível iniciar a sessão.");
     }
 
     tokenAdmin = result.token;
     sessaoValidaAte = Date.now() + Number(result.validadeSegundos) * 1000;
     marcarNavegadorAdmin();
+    const persistir = manterConectado && result.manterConectado === true;
+    removerSessaoSalvaAdmin();
+    let persistida = false;
     try {
-      localStorage.setItem("bela_admin_sessao", JSON.stringify({
+      const armazenamento = persistir ? localStorage : sessionStorage;
+      armazenamento.setItem(CHAVE_SESSAO_ADMIN, JSON.stringify({
         token: tokenAdmin,
         validadeAte: sessaoValidaAte
       }));
+      persistida = persistir;
     } catch (_) {}
 
-    return { conectado: true };
+    return { conectado: true, manterConectado: persistida };
   }
 
   function exigirSessao() {
     if (!tokenAdmin || Date.now() >= sessaoValidaAte) {
-      sair();
+      limparSessaoAdmin();
       throw new Error("Sua sessão expirou. Entre novamente.");
     }
   }
@@ -384,10 +397,35 @@
     );
   }
 
-  function sair() {
+  function removerSessaoSalvaAdmin(token) {
+    for (const tipo of ["sessionStorage", "localStorage"]) {
+      try {
+        const armazenamento = window[tipo];
+        const sessao = JSON.parse(armazenamento.getItem(CHAVE_SESSAO_ADMIN) || "null");
+        if (!token || sessao?.token === token) armazenamento.removeItem(CHAVE_SESSAO_ADMIN);
+      } catch (_) {}
+    }
+  }
+
+  function limparSessaoAdmin() {
+    removerSessaoSalvaAdmin(tokenAdmin);
     tokenAdmin = null;
     sessaoValidaAte = 0;
-    try { localStorage.removeItem("bela_admin_sessao"); } catch (_) {}
+  }
+
+  async function confirmarSessaoAdmin() {
+    if (!estaLogado()) return false;
+    const token = tokenAdmin;
+    const resultado = await requisicaoPost({ acao: "validarSessaoAdmin", token });
+    if (tokenAdmin !== token) return false;
+    if (resultado?.valida === false) limparSessaoAdmin();
+    return resultado?.valida === true;
+  }
+
+  async function sair() {
+    const token = tokenAdmin;
+    limparSessaoAdmin();
+    if (token) await requisicaoPost({ acao: "sair", token });
   }
 
   async function salvarProduto(produto) {
@@ -670,6 +708,7 @@
     entrar,
     sair,
     estaLogado,
+    confirmarSessaoAdmin,
     salvarProduto,
     excluirProduto,
     salvarOrdemProdutos,
