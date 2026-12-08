@@ -368,6 +368,13 @@ footer p { color:#e6c98c; font-size:10px; letter-spacing:2px; margin:10px 0 22px
 .painel-conteudo button:not(.botao-principal):not(.fechar) {
   color:#650817;
 }
+#modal-excluir-pedido { width:min(420px, calc(100% - 32px)); box-sizing:border-box; border:1px solid #d8c9c1; border-radius:16px; padding:20px; background:#fffaf4; color:#351018; }
+#modal-excluir-pedido::backdrop { background:rgba(48,3,11,.55); }
+#modal-excluir-pedido h3 { margin:0 0 12px; }
+#modal-excluir-pedido label { display:block; margin-bottom:6px; }
+#modal-excluir-pedido input { box-sizing:border-box; width:100%; }
+#erro-excluir-pedido { color:#8e213b; }
+.acoes-excluir-pedido { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
 .admin-menu { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; margin:18px 0 20px; }
 .admin-menu button { min-height:76px; padding:12px 8px; border:1px solid #d8c9c1; border-radius:10px; background:#fff; color:#650817; font-size:12px; font-weight:800; cursor:pointer; }
 .admin-menu button span { display:block; font-size:22px; margin-bottom:5px; }
@@ -745,6 +752,7 @@ footer { padding-top:24px; }
       <label>Status<select id="filtro-status-pedidos-admin"><option value="todos">Todos</option><option value="aguardando">Aguardando</option><option value="confirmando">Confirmando</option><option value="finalizado">Finalizado</option><option value="cancelada">Cancelado</option></select></label>
     </div>
     <p id="total-pedidos-admin" class="aviso-demo"></p>
+    <div id="resultado-excluir-pedido" role="status"></div>
     <div id="lista-pedidos-vendedores" aria-live="polite">Carregando pedidos registrados…</div>
     <button class="acao-header" id="atualizar-pedidos-vendedores" type="button">Atualizar pedidos</button>
   </section>
@@ -800,6 +808,20 @@ footer { padding-top:24px; }
   <button class="acao-header" id="sair-admin" type="button">Sair da administração</button>
   </div>
 </div></div>
+
+<dialog id="modal-excluir-pedido" aria-labelledby="titulo-excluir-pedido" aria-describedby="descricao-excluir-pedido">
+  <form id="form-excluir-pedido">
+    <h3 id="titulo-excluir-pedido"></h3>
+    <p id="descricao-excluir-pedido">Esta ação é irreversível.</p>
+    <label for="confirmacao-excluir-pedido">Digite EXCLUIR para confirmar</label>
+    <input id="confirmacao-excluir-pedido" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+    <p id="erro-excluir-pedido" role="alert" hidden></p>
+    <div class="acoes-excluir-pedido">
+      <button class="acao-header" id="cancelar-excluir-pedido" type="button">Cancelar</button>
+      <button class="botao-principal" id="confirmar-excluir-pedido" type="submit" disabled>Excluir definitivamente</button>
+    </div>
+  </form>
+</dialog>
 
 <div class="promo-admin-overlay" id="modal-promocao" aria-hidden="true">
   <section class="promo-admin-modal" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-promocao">
@@ -1686,6 +1708,62 @@ async function resetarAcessoVendedor(vendedor, botao) {
   finally { botao.disabled = false; }
 }
 let pedidosAdminCache = [];
+let pedidoParaExcluir = null;
+const modalExcluirPedido = document.getElementById("modal-excluir-pedido");
+const campoExcluirPedido = document.getElementById("confirmacao-excluir-pedido");
+const botaoConfirmarExclusao = document.getElementById("confirmar-excluir-pedido");
+const botaoCancelarExclusao = document.getElementById("cancelar-excluir-pedido");
+const mensagemErroExclusao = document.getElementById("erro-excluir-pedido");
+const resultadoExclusao = document.getElementById("resultado-excluir-pedido");
+
+function abrirExclusaoPedido(pedido, origem) {
+  const numero = pedido.numeroPedido || String(pedido.id).slice(0, 8);
+  pedidoParaExcluir = { id: pedido.id, origem, numero };
+  document.getElementById("titulo-excluir-pedido").textContent = "Excluir pedido #" + numero + "?";
+  resultadoExclusao.textContent = "";
+  campoExcluirPedido.value = "";
+  mensagemErroExclusao.hidden = true;
+  botaoConfirmarExclusao.disabled = true;
+  modalExcluirPedido.showModal();
+}
+
+function confirmouExclusaoPedido() {
+  return campoExcluirPedido.value.trim().toUpperCase() === "EXCLUIR";
+}
+
+campoExcluirPedido.addEventListener("input", () => {
+  botaoConfirmarExclusao.disabled = !confirmouExclusaoPedido();
+  mensagemErroExclusao.hidden = true;
+});
+botaoCancelarExclusao.addEventListener("click", () => modalExcluirPedido.close());
+modalExcluirPedido.addEventListener("cancel", event => {
+  if (botaoCancelarExclusao.disabled) event.preventDefault();
+});
+document.getElementById("form-excluir-pedido").addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!modalExcluirPedido.open || !pedidoParaExcluir || botaoCancelarExclusao.disabled || !confirmouExclusaoPedido()) return;
+  const { id, origem, numero } = pedidoParaExcluir;
+  campoExcluirPedido.disabled = botaoCancelarExclusao.disabled = botaoConfirmarExclusao.disabled = true;
+  botaoConfirmarExclusao.textContent = "Excluindo…";
+  mensagemErroExclusao.hidden = true;
+  try {
+    const resposta = await BelaSync.excluirPedidoAdmin(id, origem);
+    if (resposta?.excluido !== true) throw new Error("O servidor não confirmou a exclusão.");
+    modalExcluirPedido.close();
+    await carregarPedidosVendedoresAdmin();
+    resultadoExclusao.textContent = "Pedido #" + numero + " excluído definitivamente.";
+  } catch (erro) {
+    const mensagem = erro?.message || "Não foi possível excluir o pedido.";
+    mensagemErroExclusao.textContent = /operação desconhecida/i.test(mensagem)
+      ? "A versão publicada do Apps Script ainda não oferece a exclusão de pedidos."
+      : mensagem;
+    mensagemErroExclusao.hidden = false;
+  } finally {
+    campoExcluirPedido.disabled = botaoCancelarExclusao.disabled = false;
+    botaoConfirmarExclusao.disabled = !confirmouExclusaoPedido();
+    botaoConfirmarExclusao.textContent = "Excluir definitivamente";
+  }
+});
 function statusPedidoAdmin(p){const s=String(p.status||"aguardando").toLowerCase();return ({confirmada:"confirmando",concluida:"finalizado",cancelado:"cancelada"})[s]||s;}
 function origemPedidoAdmin(p){return String(p.origem||"").toLowerCase()==="loja"?"loja":"vendedor";}
 function renderPedidosAdmin(){
@@ -1726,16 +1804,7 @@ function renderPedidosAdmin(){
     excluir.type="button";excluir.className="acao-header";
     excluir.textContent="Excluir definitivamente";
     excluir.style.cssText="width:max-content;border-color:#af3248;color:#af3248;";
-    excluir.addEventListener("click",async()=>{
-      const identificacao="Pedido #"+(p.numeroPedido||String(p.id||"").slice(0,8))+" ("+(origem==="loja"?"Loja":"Vendedor")+")";
-      if(!confirm("Excluir DEFINITIVAMENTE "+identificacao+"? Esta ação é irreversível."))return;
-      const confirmacao=prompt("Para confirmar a exclusão definitiva, digite EXCLUIR:");
-      if(confirmacao!=="EXCLUIR")return;
-      excluir.disabled=true;
-      try{await BelaSync.excluirPedidoAdmin(p.id,origem);await carregarPedidosVendedoresAdmin();alert("Pedido excluído definitivamente.");}
-      catch(err){alert(err.message||"Não foi possível excluir o pedido.");}
-      finally{excluir.disabled=false;}
-    });
+    excluir.addEventListener("click", () => abrirExclusaoPedido(p, origem));
     card.append(excluir);
   }
   if(p.motivoCancelamento){const motivo=document.createElement("small");motivo.textContent="Motivo do cancelamento: "+p.motivoCancelamento;card.appendChild(motivo);}
