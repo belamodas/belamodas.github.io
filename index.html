@@ -1612,16 +1612,18 @@ footer strong { color:#650817; }
     </div>
     <p id="aviso-retirada" class="aviso-frete-pendente" hidden>Retirada na loja: sem cobrança de frete.</p>
   </section>
-  <label for="forma-pagamento">Como pretende pagar?</label>
+  <label for="forma-pagamento">Como prefere pagar após a confirmação?</label>
   <select id="forma-pagamento">
-    <option value="Pix — quero receber a cobrança Pix">Pix — quero receber a cobrança Pix</option>
-    <option value="Cartão — quero receber um link de pagamento">Cartão — quero receber um link de pagamento</option>
+    <option value="Pix — quero receber a cobrança Pix">Pix</option>
+    <option value="Cartão — quero receber um link de pagamento">Cartão</option>
     <option value="Dinheiro na retirada ou entrega">Dinheiro na retirada ou entrega</option>
     <option value="Ainda não decidi">Ainda não decidi</option>
   </select>
   <label for="obs-pedido">Observações do pedido</label><textarea id="obs-pedido" rows="2" placeholder="Tamanho, cor ou outras informações"></textarea>
-  <button class="botao-principal" id="enviar-whatsapp">Enviar pedido pelo WhatsApp</button>
-  <p class="aviso-demo">Atenção: antes de realizar qualquer pagamento, aguarde a confirmação da disponibilidade dos produtos pela equipe da Bela Modas.</p>
+  <p class="aviso-demo" id="aviso-pagamento-pedido">
+    <strong>Envie seu pedido primeiro.</strong> Toque no botão abaixo e envie a mensagem no WhatsApp. A Bela Modas vai confirmar a disponibilidade dos produtos e orientar você sobre o pagamento. <strong>Pague somente após a confirmação da loja.</strong>
+  </p>
+  <button class="botao-principal" id="enviar-whatsapp" aria-describedby="aviso-pagamento-pedido">Enviar pedido pelo WhatsApp</button>
 </div></div>
 
 
